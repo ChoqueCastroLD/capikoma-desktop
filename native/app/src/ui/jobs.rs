@@ -307,7 +307,7 @@ fn this_pc(s: &mut State, ui: &mut egui::Ui, h: &crate::worker::Here) {
         return;
     }
     let now = library::now_ms();
-    for d in h.did.iter().rev() {
+    for d in h.did.iter().rev().filter(|d| s.jobs.panel.listed(d.at, d.error.is_some())) {
         let what = jobs::did_es(d, ours(s, &d.work), &title);
         let when = library::ago_es(d.at, now);
         let (icon, why) = match &d.error {
@@ -475,8 +475,43 @@ fn head(s: &mut State, ui: &mut egui::Ui, cmds: &mut Vec<Cmd>) {
                 toggle(s);
                 return;
             }
-            // (Detener todo kept apart from closing and from the filters)
+            // (Limpiar: what ended and what failed off the list; what runs or waits is never touched)
             ui.add_space(16.0);
+            let now = library::now_ms();
+            let did = crate::worker::machine().map(|m| m.here().did).unwrap_or_default();
+            let done = did.iter().filter(|d| d.error.is_none() && s.jobs.panel.listed(d.at, false)).count();
+            let failed = did.iter().filter(|d| d.error.is_some() && s.jobs.panel.listed(d.at, true)).count() + s.jobs.errors.len();
+            if done + failed == 0 {
+                s.jobs.panel.clearing = false;
+            } else if s.jobs.panel.clearing {
+                let mut items = vec![Btn::quiet("No limpiar").size(Size::Sm)];
+                let mut acts = vec![(false, false)];
+                if done > 0 && failed > 0 {
+                    items.push(Btn::secondary("Todo").size(Size::Sm).tip("Quita de la lista lo terminado y lo fallido"));
+                    acts.push((true, true));
+                }
+                if failed > 0 {
+                    items.push(Btn::secondary("Los fallidos").size(Size::Sm).tip("Quita de la lista lo que falló"));
+                    acts.push((false, true));
+                }
+                if done > 0 {
+                    items.push(Btn::secondary("Lo terminado").size(Size::Sm).tip("Quita de la lista lo que terminó bien"));
+                    acts.push((true, false));
+                }
+                if let Some(i) = theme::buttons(ui, items) {
+                    let (d, fl) = acts[i];
+                    s.jobs.panel.clear(d, fl, now);
+                    if fl {
+                        s.jobs.errors.clear();
+                    }
+                }
+                return;
+            } else if Btn::secondary("Limpiar").icon("eraser").size(Size::Sm).tip("Quita de la lista lo terminado o lo fallido. Lo que corre o espera sigue").show(ui).clicked() {
+                s.jobs.panel.clearing = true;
+                s.jobs.panel.stopping = false;
+            }
+            // (Detener todo kept apart from closing and from the filters)
+            ui.add_space(8.0);
             let n = active.len() + here.len() + copies.len();
             if n < 2 || f == Filter::Errors {
                 s.jobs.panel.stopping = false;

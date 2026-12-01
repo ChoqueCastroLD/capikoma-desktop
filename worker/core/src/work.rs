@@ -289,7 +289,13 @@ impl Api {
             match r {
                 Err(ureq::Error::Transport(t)) if tries < UPLOAD_TRIES && !t.to_string().contains(CANCELLED) => {
                     warn!("  la subida se cortó ({t}), otra vez");
-                    std::thread::sleep(Duration::from_secs(2 * tries as u64));
+                    // (a deploy of the server takes about a minute to answer again: waited for, the page isn't upscaled twice)
+                    std::thread::sleep(Duration::from_secs((5 * tries as u64).min(30)));
+                }
+                // (the proxy's answer while the server restarts: the same wait)
+                Err(ureq::Error::Status(code, _)) if tries < UPLOAD_TRIES && matches!(code, 502..=504) => {
+                    warn!("  el servidor se está reiniciando (HTTP {code}), espero y sigo");
+                    std::thread::sleep(Duration::from_secs((5 * tries as u64).min(30)));
                 }
                 r => return r.map_err(why)?.into_json().map_err(|e| e.to_string()),
             }
@@ -313,7 +319,7 @@ impl Api {
 }
 
 /// How many times an upload goes before it fails: a cut connection, not an answer of the server, is tried again.
-const UPLOAD_TRIES: u32 = 4;
+const UPLOAD_TRIES: u32 = 8;
 
 /// An HTTP error with the server's own message.
 fn why(e: ureq::Error) -> String {

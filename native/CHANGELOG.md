@@ -4,6 +4,12 @@ Cada versión, de la más nueva a la más antigua. La app muestra la de la versi
 
 ## (siguiente)
 
+## 3.76.115 (2026-12-01)
+
+- Trabajos: botón Limpiar, que quita de la lista lo terminado, lo fallido o todo. Lo que corre o espera sigue.
+- Una actualización del servidor ya no corta el trabajo: lo que estaba corriendo vuelve solo a la cola y sigue desde donde iba.
+- Escalado: si el servidor se reinicia mientras sube una página, la PC espera y la sube; no la escala otra vez.
+
 ## 3.76.114 (2026-12-01)
 
 - Relleno generativo: la selección puede tener cualquier forma, ya no solo cuadrada. La IA ve la página alrededor para continuar el dibujo y solo cambia lo seleccionado, con el borde fundido.

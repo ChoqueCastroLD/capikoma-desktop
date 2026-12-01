@@ -68,11 +68,32 @@ pub struct Panel {
     pub folded: BTreeSet<String>,
     pub logs: BTreeMap<u64, Load<String>>,
     pub stopping: bool,
+    /// Limpiar asked what to take off the list.
+    pub clearing: bool,
+    /// What ended well (and what failed) up to these moments is off the list: Limpiar.
+    pub cleared_done: u64,
+    pub cleared_failed: u64,
     /// An export opened it, and takes it away when it ends.
     pub for_export: bool,
 }
 
 impl Panel {
+    /// Limpiar: what ended (`done`) and what failed (`failed`) until `now` leaves the list. What runs or waits stays.
+    pub fn clear(&mut self, done: bool, failed: bool, now: u64) {
+        if done {
+            self.cleared_done = now;
+        }
+        if failed {
+            self.cleared_failed = now;
+        }
+        self.clearing = false;
+    }
+
+    /// Whether something that ended at `at` (`failed` or well) is still listed.
+    pub fn listed(&self, at: u64, failed: bool) -> bool {
+        at > if failed { self.cleared_failed } else { self.cleared_done }
+    }
+
     /// Registro on a row: -> whether its log has to be asked for.
     pub fn toggle_log(&mut self, id: u64) -> bool {
         if self.logs.remove(&id).is_some() {

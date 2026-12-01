@@ -1648,6 +1648,8 @@ impl State {
             Msg::JobLists(Ok(list)) => {
                 self.jobs.active = list.iter().filter(|j| j.active()).map(|j| (j.id, j.clone())).collect();
                 self.jobs.errors = crate::jobs::errors_of(&list, library::now_ms());
+                let p = &self.jobs.panel;
+                self.jobs.errors.retain(|_, j| p.listed(j.ended, true));
                 vec![]
             }
             Msg::JobLists(Err(e)) => self.failed(e, |_, _| {}),
@@ -2157,6 +2159,8 @@ impl State {
             }
             Event::Job(j) => {
                 crate::jobs::note_error(&mut self.jobs.errors, &j, library::now_ms());
+                let p = &self.jobs.panel;
+                self.jobs.errors.retain(|_, j| p.listed(j.ended, true));
                 self.jobs.panel.follow(&j);
                 if j.active() {
                     self.jobs.active.insert(j.id, j);
