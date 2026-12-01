@@ -1,0 +1,55 @@
+/* Capikoma: the app's own look (web/styles.css) in Capishot's theme format: the dark surfaces, the GTA VI pink
+   accent and the type scale (13.5 body). Capikoma draws its screens from these tokens; Capishot's canvas and its
+   panels read the same ones. */
+:root {
+  /* Base */
+  --base: studio;
+  --dark: true;
+  /* Surfaces */
+  --chrome: #17181c;
+  --dock: #111215;
+  --card: #17181c;
+  --card-border: #313235;
+  --field: #1d1f24;
+  --field-border: #313235;
+  --separator: #222326;
+  --tab-strip: #00000000;
+  /* Text and icons */
+  --text: #ecebe7;
+  --text-dim: #8d9099;
+  --text-faint: #6a6d75;
+  --icon: #c9c8c4;
+  /* Accent */
+  --accent: #ff4fa3;
+  --accent-soft: #ff4fa32e;
+  --accent-border: #ff7dbc;
+  --accent-text: #ffb08f;
+  --primary-bg: #d6287a;
+  --primary-text: #ffffff;
+  /* Hover and selection */
+  --hover: #25272e;
+  --pressed: #2d3038;
+  --row-selected: #2d3038;
+  /* Status colours */
+  --danger: #ef5350;
+  --warning: #e0a92e;
+  --caption-close: #c42b1c;
+  --caption-close-text: #ffffff;
+  /* Canvas and scopes */
+  --canvas: #0d0e10;
+  --canvas-dot: #25272e;
+  --histogram-bg: #0d0e10;
+  /* Corners and layout */
+  --radius-sm: 6;
+  --radius: 8;
+  --radius-lg: 10;
+  /* Text sizes */
+  --font-small: 12;
+  --font-body: 13.5;
+  --font-button: 13.5;
+  --font-heading: 18;
+  --font-mono: 13.5;
+  /* Shadows */
+  --shadow: #00000073;
+  --window-shadow: 0 10 30 0;
+}

@@ -1,0 +1,3 @@
+# The repo's Rust is written wide (src/): the same here.
+max_width = 160
+use_small_heuristics = "Max"

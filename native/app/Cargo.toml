@@ -1,0 +1,93 @@
+[package]
+name = "capikoma-app"
+# (fixed: the real version is in VERSION; a version here changes the crate's id and cargo recompiles the
+# whole app from zero at every release)
+version = "3.0.0"
+edition.workspace = true
+license.workspace = true
+publish = false
+autotests = false
+
+[lib]
+path = "src/lib.rs"
+
+[[bin]]
+name = "capikoma"
+path = "src/main.rs"
+
+[dependencies]
+eframe = { version = "0.37", default-features = false, features = ["wgpu", "accesskit"] }
+egui_extras = { version = "0.37", default-features = false, features = ["svg"] }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+# A font's name drawn in that font off the frame (fontpreview.rs); both already here through Capishot.
+ttf-parser = "0.25"
+tiny-skia = "0.11"
+image = { version = "0.25", default-features = false, features = ["jpeg", "png", "webp"] }
+futures-util = { version = "0.3", default-features = false, features = ["std", "async-await-macro"] }
+log = "0.4"
+web-time = "1"
+# The raws to upload: the system's file and folder pickers on the desktop, a file input in the browser.
+rfd = { version = "0.17", default-features = false, features = ["xdg-portal"] }
+# Capishot's editor in-process through its host crate (capishot-host at b882fed0, MIT OR Apache-2.0): documents,
+# commands, events and the canvas widget with Capishot's whole interface (`full`). Off: camera raw, EXR, HEIF,
+# plug-ins and the extra catalogs. The AI per target below.
+capishot-host = { git = "https://github.com/ChoqueCastroLD/capishot", rev = "cb804d1e", default-features = false, features = ["view", "full"] }
+# Capishot's theme files and tokens (theme.rs, look.rs), its profiles (look.rs) and its served fonts' manifest
+# (fonts.rs), from the same commit.
+photocraft-ui-egui = { git = "https://github.com/ChoqueCastroLD/capishot", rev = "cb804d1e", default-features = false }
+photocraft-engine = { git = "https://github.com/ChoqueCastroLD/capishot", rev = "cb804d1e", default-features = false }
+photocraft-text = { git = "https://github.com/ChoqueCastroLD/capishot", rev = "cb804d1e" }
+# The symbols' fallback faces behind the app's (Noto Emoji and egui's icon font, as Capishot's own interface has
+# them: its menus and readouts draw arrows and marks the app's fonts lack).
+epaint_default_fonts = "0.37"
+# The fonts' Subresource Integrity (fonts.rs) and the theme files (look.rs).
+base64 = "0.22"
+# ZIP and CBZ pages inflated (archive.rs; the crate image's PNG decoder already brings it).
+miniz_oxide = "0.8"
+# The person's own time zone (Facturación del scan's days and hours).
+chrono = { version = "0.4", default-features = false, features = ["clock", "wasmbind"] }
+
+[target.'cfg(not(target_arch = "wasm32"))'.dependencies]
+eframe = { version = "0.37", default-features = false, features = ["wgpu", "accesskit", "x11", "wayland", "clipboard"] }
+reqwest = { version = "0.12", default-features = false, features = ["json", "stream", "rustls-tls", "gzip"] }
+tokio = { version = "1", features = ["rt-multi-thread", "time", "fs"] }
+dirs = "6"
+env_logger = { version = "0.11", default-features = false }
+capikoma-update = { path = "../update" }
+# Everything Capishot has, for Capishot completo (Camera Raw, EXR, HEIC, plug-ins, every language, the AI): nothing is
+# left out to make the exe smaller. The Limpieza's AI in-process: Manga LaMa on DirectML on Windows (onnxruntime.dll and
+# DirectML.dll next to the exe, loaded at run time), else on the CPU, its weights in the app's one models folder. The
+# browser build has no AI.
+capishot-host = { git = "https://github.com/ChoqueCastroLD/capishot", rev = "cb804d1e", default-features = false, features = ["view", "full", "ai-native", "camera-raw", "exr", "heif", "plugins", "all-catalogs"] }
+# This PC's GPU worker (Manga LaMa and upscales for the studio with capishot-cli), the same crate as Desktop 2.0.x's.
+capikoma-core = { path = "../../worker/core" }
+# Buscar texto con IA on the processor where the card is small or was lost (textsearch.rs): the model Capishot already has.
+photocraft-ai-textmask = { git = "https://github.com/ChoqueCastroLD/capishot", rev = "cb804d1e", features = ["native"] }
+# The raw's script read on this PC (Textos' Guion RAW): rawscript.rs.
+capikoma-ocr = { path = "../ocr", features = ["native"] }
+# Usage data (telemetry/): batches compressed and sent from its own low-priority thread, the same HTTP the worker uses.
+flate2 = "1"
+ureq = { version = "2", default-features = false, features = ["tls"] }
+
+[target.'cfg(windows)'.dependencies]
+# The icon by the clock and its menu; the window shown and hidden from it, the Run list, one copy at a time.
+tray-icon = "0.21"
+windows-sys = { version = "0.61", features = ["Win32_Foundation", "Win32_Graphics_Gdi", "Win32_Security", "Win32_Storage_FileSystem", "Win32_System_Power", "Win32_System_ProcessStatus", "Win32_System_Registry", "Win32_System_SystemInformation", "Win32_System_Threading", "Win32_UI_HiDpi", "Win32_UI_WindowsAndMessaging"] }
+
+[target.'cfg(target_arch = "wasm32")'.dependencies]
+reqwest = { version = "0.12", default-features = false, features = ["json", "stream"] }
+wasm-bindgen = "0.2"
+wasm-bindgen-futures = "0.4"
+web-sys = { version = "0.3", features = ["Window", "Document", "Location", "HtmlCanvasElement", "Storage", "console"] }
+
+[build-dependencies]
+embed-resource = "3"
+
+[dev-dependencies]
+tokio = { version = "1", features = ["rt-multi-thread", "macros", "net", "io-util"] }
+# Widgets rendered headless in the unit tests, with the same wgpu renderer.
+egui_kittest = { version = "0.37", features = ["wgpu", "eframe"] }
+# A stand-in release signed with a key of its own (tests/welcome.rs, the real updater).
+minisign = "0.9"
+

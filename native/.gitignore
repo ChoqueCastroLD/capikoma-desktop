@@ -1,0 +1,4 @@
+/target/
+/app/dist/
+/spikes/*/target/
+/spikes/*/build.log

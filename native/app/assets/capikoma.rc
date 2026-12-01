@@ -1,0 +1,2 @@
+// The exe's own icon on Windows (Explorer, the taskbar, Alt+Tab): the installer's.
+1 ICON "../../installer/capikoma.ico"

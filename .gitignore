@@ -1,0 +1,10 @@
+# Build output
+/native/target/
+/worker/target/
+/native/app/dist/
+**/*.rs.bk
+
+# Local settings and secrets: never committed
+.env
+*.key
+*.pass
