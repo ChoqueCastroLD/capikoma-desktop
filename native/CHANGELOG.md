@@ -4,6 +4,12 @@ Cada versión, de la más nueva a la más antigua. La app muestra la de la versi
 
 ## (siguiente)
 
+## 3.76.116 (2026-12-02)
+
+- Textos: un solo Escape termina el texto que estás escribiendo. Antes hacían falta dos y el texto nuevo quedaba sin su nombre de la página.
+- Escape ya no cierra el panel de Trabajos mientras escribes un texto en la página.
+- Las obras con muchos capítulos abren mucho más rápido.
+
 ## 3.76.115 (2026-12-01)
 
 - Trabajos: botón Limpiar, que quita de la lista lo terminado, lo fallido o todo. Lo que corre o espera sigue.

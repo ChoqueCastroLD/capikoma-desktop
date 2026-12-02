@@ -1608,6 +1608,14 @@ impl Editor {
     /// -> what it asked of the window (the app's: closing, the title, full screen).
     pub fn ui(&mut self, ui: &mut egui::Ui, rect: egui::Rect, client: &Client) -> Vec<WindowRequest> {
         self.capishot_in_spanish();
+        // (Esc with a text being typed ends it, once: Capishot's first Esc only let go of the text box's frame it had in
+        // hand, and a person pressed it twice to end a new text; the second one, nothing left to end, is the page's)
+        if self.cap.view.app().ui.text_edit.is_some()
+            && !ui.ctx().egui_wants_keyboard_input()
+            && ui.input_mut(|i| i.consume_key(egui::Modifiers::NONE, egui::Key::Escape))
+        {
+            self.end_typing();
+        }
         self.cap.view.options_mut().theme = Some(crate::theme::host_theme());
         self.typing.store(matches!(self.cap.host.tool(), "type" | "verticalType" | "bubbleType"), Ordering::Relaxed);
         self.writing.store(self.cap.view.app().ui.text_edit.is_some(), Ordering::Relaxed);

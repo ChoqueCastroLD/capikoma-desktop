@@ -74,10 +74,12 @@ pub fn draw(app: &mut CapikomaApp, ui: &mut egui::Ui) -> Vec<Cmd> {
             if app.state.finder.is_some() && ctx.input_mut(|i| i.consume_key(egui::Modifiers::NONE, egui::Key::Escape)) {
                 app.state.finder = None;
             }
-            // (Esc: then the Trabajos panel)
+            // (Esc: then the Trabajos panel, but a text being typed on the page ends first: Esc there is Capishot's end of
+            // the typing, and the panel open beside it took it, leaving the new text unnamed and unsaved)
             if app.state.jobs.panel.open
                 && app.state.dialog.is_none()
                 && app.state.finder.is_none()
+                && !app.editor.writing()
                 && ctx.input_mut(|i| i.consume_key(egui::Modifiers::NONE, egui::Key::Escape))
             {
                 jobs::toggle(&mut app.state);
