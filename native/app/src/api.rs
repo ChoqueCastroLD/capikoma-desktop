@@ -426,6 +426,25 @@ pub struct ChapterSummary {
     /// Its newest page's change (ms).
     #[serde(default)]
     pub changed: u64,
+    /// «Subir a Capibara» per language: its upload sheet's state (`ficha`, `subido`) and whether it is out there.
+    #[serde(default)]
+    pub publish: BTreeMap<String, ChapterPub>,
+}
+
+/// A chapter in one language on Capibara Traductor, as its summary says it.
+#[derive(Debug, Clone, Default, Deserialize, PartialEq)]
+pub struct ChapterPub {
+    #[serde(default)]
+    pub state: String,
+    #[serde(default)]
+    pub published: bool,
+}
+
+impl ChapterSummary {
+    /// The languages up on Capibara Traductor, in the work's order: (language, out for readers). A draft is up too.
+    pub fn on_capibara(&self, langs: &[String]) -> Vec<(String, bool)> {
+        langs.iter().filter_map(|l| self.publish.get(l).filter(|p| p.state == "subido" || p.published).map(|p| (l.clone(), p.published))).collect()
+    }
 }
 
 /// An archived work (`api/projects/archived`).
@@ -2438,6 +2457,25 @@ mod tests {
     }
 
     use super::*;
+
+    #[test]
+    fn a_chapter_on_capibara_per_language() {
+        let s: ChapterSummary = serde_json::from_value(serde_json::json!({"publish": {
+            "en": {"state": "subido", "published": false},
+            "es": {"state": "subido", "published": true},
+            "pt": {"state": "ficha"}
+        }}))
+        .unwrap();
+        let langs: Vec<String> = ["es", "pt", "en"].map(String::from).to_vec();
+        assert_eq!(s.on_capibara(&langs), vec![("es".to_string(), true), ("en".to_string(), false)], "the work's order; a sheet alone isn't up");
+        assert_eq!(
+            crate::ui::library::pub_tip(&s.on_capibara(&langs)).as_deref(),
+            Some("Publicado en Capibara Traductor: ES. Como borrador: EN")
+        );
+        let old: ChapterSummary = serde_json::from_value(serde_json::json!({"publish": {"es": {"state": "subido"}}})).unwrap();
+        assert_eq!(old.on_capibara(&langs), vec![("es".to_string(), false)], "a server before `published`: up, a draft");
+        assert_eq!(crate::ui::library::pub_tip(&[]), None);
+    }
 
     #[test]
     fn urls_encode_their_query() {

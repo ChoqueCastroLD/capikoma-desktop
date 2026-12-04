@@ -4,6 +4,11 @@ Cada versión, de la más nueva a la más antigua. La app muestra la de la versi
 
 ## (siguiente)
 
+## 3.76.117 (2026-12-04)
+
+- Capítulos: junto al nombre aparecen ES, PT y EN de lo que ya está en Capibara Traductor. Relleno si está publicado, solo el borde si es borrador. Al pasar el mouse dice cuál es cuál.
+- Subir a Capibara: los botones de idioma no se ocultan mientras sube un capítulo. Elige otro idioma y queda en la cola: sube cuando termine el que va.
+
 ## 3.76.116 (2026-12-02)
 
 - Textos: un solo Escape termina el texto que estás escribiendo. Antes hacían falta dos y el texto nuevo quedaba sin su nombre de la página.

@@ -908,6 +908,9 @@ fn chapter_list(app: &mut CapikomaApp, ui: &mut egui::Ui, w: &str, p: &api::Proj
             let pa = ui.painter();
             let label = if flat { path.as_str() } else { library::leaf(&path) };
             let notes_w = if sum.open_notes > 0 { 44.0 } else { 0.0 };
+            // (the languages up on Capibara Traductor, the owner's ask: out for readers, or a draft only)
+            let up = if folder { vec![] } else { sum.on_capibara(&p.langs) };
+            let up_w = if up.is_empty() { 0.0 } else { 10.0 + up.len() as f32 * PUB_W };
             let t = theme::text_fit(
                 pa,
                 egui::pos2(x, y),
@@ -915,8 +918,9 @@ fn chapter_list(app: &mut CapikomaApp, ui: &mut egui::Ui, w: &str, p: &api::Proj
                 label,
                 theme::semi(theme::fs_md()),
                 name_c,
-                (bar_x - x - 16.0 - notes_w - FACES_W).max(40.0),
+                (bar_x - x - 16.0 - notes_w - up_w - FACES_W).max(40.0),
             );
+            let mut after = t.right();
             if sum.open_notes > 0 {
                 theme::icon("message-square-plus", 14.0, theme::muted())
                     .paint_at(ui, egui::Rect::from_center_size(egui::pos2(t.right() + 17.0, y), Vec2::splat(14.0)));
@@ -927,6 +931,12 @@ fn chapter_list(app: &mut CapikomaApp, ui: &mut egui::Ui, w: &str, p: &api::Proj
                     egui::FontId::proportional(theme::fs_sm()),
                     theme::muted(),
                 );
+                after += notes_w;
+            }
+            let mut cx = after + 10.0;
+            for (lang, out) in &up {
+                pub_chip(ui.painter(), egui::pos2(cx, y), lang, *out);
+                cx += PUB_W;
             }
             let pa = ui.painter();
             if st.pages > 0 {
@@ -971,6 +981,9 @@ fn chapter_list(app: &mut CapikomaApp, ui: &mut egui::Ui, w: &str, p: &api::Proj
             if s.open_notes > 0 {
                 tip = format!("{tip}\n{}", library::plural(s.open_notes, "comentario abierto", "comentarios abiertos"));
             }
+            if let Some(line) = pub_tip(&s.on_capibara(&p.langs)) {
+                tip = format!("{tip}\n{line}");
+            }
         }
         let r = r.on_hover_text(tip).on_hover_cursor(egui::CursorIcon::PointingHand);
         if r.clicked() {
@@ -1000,6 +1013,34 @@ fn chapter_list(app: &mut CapikomaApp, ui: &mut egui::Ui, w: &str, p: &api::Proj
 
 /// What a chapter's row keeps for who is on it, beside the bar.
 const FACES_W: f32 = 48.0;
+/// One language's mark of a chapter up on Capibara Traductor, with the gap after it.
+const PUB_W: f32 = 30.0;
+
+/// A language up on Capibara Traductor beside a chapter's name: filled when out for readers, outlined when a draft.
+fn pub_chip(pa: &egui::Painter, left: egui::Pos2, lang: &str, out: bool) {
+    let fg = if out { theme::ok() } else { theme::muted() };
+    let g = pa.layout_no_wrap(lang.to_uppercase(), egui::FontId::proportional(theme::fs_xs()), fg);
+    let r = egui::Rect::from_min_size(egui::pos2(left.x, left.y - 9.0), Vec2::new(PUB_W - 4.0, 18.0));
+    let corner = egui::CornerRadius::same(4);
+    if out {
+        pa.rect_filled(r, corner, theme::ok().gamma_multiply(0.16));
+    } else {
+        pa.rect_stroke(r, corner, egui::Stroke::new(1.0, theme::line2()), egui::StrokeKind::Inside);
+    }
+    pa.galley(r.center() - g.size() / 2.0, g, fg);
+}
+
+/// The hover's line for those marks: which languages are out on Capibara Traductor and which are drafts there.
+pub fn pub_tip(up: &[(String, bool)]) -> Option<String> {
+    let names = |out: bool| up.iter().filter(|(_, o)| *o == out).map(|(l, _)| l.to_uppercase()).collect::<Vec<_>>().join(", ");
+    let (out, draft) = (names(true), names(false));
+    match (out.is_empty(), draft.is_empty()) {
+        (true, true) => None,
+        (false, true) => Some(format!("Publicado en Capibara Traductor: {out}")),
+        (true, false) => Some(format!("En Capibara Traductor como borrador: {draft}")),
+        (false, false) => Some(format!("Publicado en Capibara Traductor: {out}. Como borrador: {draft}")),
+    }
+}
 const TILE_W: f32 = 132.0;
 const TILE_H: f32 = 216.0;
 const TILE_GAP: egui::Vec2 = egui::vec2(16.0, 14.0);

@@ -59,8 +59,9 @@ pub fn window(app: &mut CapikomaApp, ui: &mut egui::Ui, v: &View, cmds: &mut Vec
         ui.label(RichText::new(line).font(theme::semi(theme::fs_md())));
     }
     ui.add_space(10.0);
-    // ---- the language: before anything is up, and once one is up or stopped (each language goes on its own)
-    if w.langs.len() > 1 && (w.step != Step::Upload || (!w.running() && !w.status.is_null())) {
+    // ---- the language, always: each language goes on its own, and one chosen while another goes up waits in the work's
+    // queue (the owner's «que no se oculten para poder encolar subidas mientras una está en progreso»)
+    if w.langs.len() > 1 {
         let names: Vec<String> = w.langs.iter().map(|l| l.to_uppercase()).collect();
         let items: Vec<(Seg, &str, bool)> = names.iter().zip(&w.langs).map(|(n, l)| (Seg::Text(n), "Idioma que se sube", *l == w.lang)).collect();
         if let Some(i) = theme::group(ui, &items)
@@ -261,9 +262,13 @@ fn upload_step(ui: &mut egui::Ui, w: &mut View, calls: &mut Vec<Call>, close: &m
         ui.add_space(4.0);
         muted(ui, "Cada página se pasa a WebP antes de subirla. Sigue en el servidor aunque cierres esta ventana.");
     }
-    if w.up() && w.langs.len() > 1 {
+    if w.langs.len() > 1 && (w.up() || w.running() || w.waiting()) {
         ui.add_space(6.0);
-        muted(ui, "Cada idioma se sube aparte: elige otro arriba para subirlo.");
+        muted(ui, if w.up() {
+            "Cada idioma se sube aparte: elige otro arriba para subirlo."
+        } else {
+            "Cada idioma se sube aparte: elige otro arriba y queda en la cola, sube cuando termine este."
+        });
     }
     queue_list(ui, w, calls);
     ui.add_space(14.0);
