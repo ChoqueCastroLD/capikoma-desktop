@@ -166,7 +166,7 @@ pub fn top(app: &mut CapikomaApp, ui: &mut egui::Ui) -> Vec<Cmd> {
                 cmds.extend(scan_picker(app, ui));
                 let s = &mut app.state;
                 let user = s.me.as_ref().and_then(|m| m.user.clone());
-                let name = user.as_ref().map(|u| u.username.clone()).unwrap_or_else(|| "Administrador".into());
+                let name = user.as_ref().map(|u| u.username.clone()).unwrap_or_else(|| if s.on_pc { "En tu PC".into() } else { "Administrador".into() });
                 let seed = user.as_ref().and_then(|u| u.slug.clone()).unwrap_or_else(|| name.clone());
                 let pic = user.as_ref().and_then(|u| u.image_url.clone()).filter(|u| !u.is_empty());
                 let av = crate::ui::faces::avatar(app, ui, &name, &seed, pic.as_deref(), 28.0);
@@ -186,7 +186,12 @@ pub fn top(app: &mut CapikomaApp, ui: &mut egui::Ui) -> Vec<Cmd> {
                             app.updates.check_now();
                         }
                     }
-                    if theme::menu_item(ui, "log-out", "Salir", None, false) {
+                    if s.on_pc && user.is_none() {
+                        // (Capikoma on this PC with no account: the paid AI asks for one)
+                        if theme::menu_item(ui, "log-in", "Entrar con tu cuenta", None, false) {
+                            cmds.push(Cmd::SignInForPc);
+                        }
+                    } else if theme::menu_item(ui, "log-out", "Salir", None, false) {
                         cmds.extend(s.sign_out());
                     }
                 });

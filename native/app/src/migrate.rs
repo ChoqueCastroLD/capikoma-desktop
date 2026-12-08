@@ -19,6 +19,9 @@ pub struct Moved {
     pub works: BTreeMap<String, Work>,
     /// Every work of the official server was here at the last pass.
     pub done: bool,
+    /// This PC started on Capikoma here with no account: it stays here (a sign-in later only adds the paid AI and
+    /// brings that account's works).
+    pub pc: bool,
 }
 
 #[derive(Debug, Default, Clone, Serialize, Deserialize)]
@@ -51,9 +54,18 @@ fn write(m: &Moved) {
     }
 }
 
-/// Whether the app opens on the PC: its tools are here and every work has come down.
+/// Whether the app opens on the PC: its tools are here, and every work has come down or it started here with no account.
 pub fn use_local() -> bool {
-    crate::localserver::current().is_some() && read().done
+    crate::localserver::current().is_some() && { let m = read(); m.done || m.pc }
+}
+
+/// This PC is on Capikoma here with no account (kept: it opens here from now on).
+pub fn mark_pc() {
+    let mut m = read();
+    if !m.pc {
+        m.pc = true;
+        write(&m);
+    }
 }
 
 /// Which works to bring now: the ones not here, or changed on the official server since (`stamps`: theirs now).

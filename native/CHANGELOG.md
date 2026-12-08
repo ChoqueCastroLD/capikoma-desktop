@@ -4,6 +4,15 @@ Cada versión, de la más nueva a la más antigua. La app muestra la de la versi
 
 ## (siguiente)
 
+## 3.77.2 (2026-12-08)
+
+- Sin cuenta, el inicio ofrece Entrar con tu cuenta en vez de Salir, y ya no avisa de un token que falta.
+
+## 3.77.1 (2026-12-08)
+
+- Capikoma ya no pide cuenta: si no has entrado con ninguna, la app abre directo en tu PC con tus obras guardadas en Documentos\Capikoma. La primera vez se prepara sola unos minutos.
+- La cuenta sirve para la IA de pago: desde tu foto, Entrar con tu cuenta. Tus obras siguen en tu PC.
+
 ## 3.77.0 (2026-12-08)
 
 - Archivos .koma: exporta una obra entera, un capítulo o una página con todo (PSD, raws, guion, etiquetas) en un solo archivo, para guardarlo o pasárselo a otra persona. Desde el menú de la obra, Exportar la obra (.koma); o en Exportar el capítulo, formato .koma.

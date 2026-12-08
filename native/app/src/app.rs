@@ -313,19 +313,51 @@ pub struct CapikomaApp {
     /// The window's size and place, kept when it rests (window.rs).
     #[cfg_attr(target_arch = "wasm32", allow(dead_code))]
     window: crate::window::Keeper,
+    /// The official server (its sign-in and paid AI), and Capikoma on this PC's address when the app runs there.
+    official: String,
+    pc_url: Option<String>,
     tx: Sender<Msg>,
     rx: Receiver<Msg>,
 }
 
 impl CapikomaApp {
+    /// The app onto Capikoma on this PC at `url` (its tools just got ready, or it came back after a sign-in): what the
+    /// person does now stays as it is when they're already in on the official server with works of their own there.
+    fn go_pc(&mut self, url: String) -> Vec<Cmd> {
+        if !self.state.on_pc && !self.state.pc_signin && (self.state.signed_in() || self.state.login.sent_at.is_some()) {
+            return vec![];
+        }
+        self.client = Client::new(&url, None);
+        self.pc_url = Some(url.clone());
+        self.state.on_pc = true;
+        self.state.pc_coming = false;
+        self.state.pc_signin = false;
+        self.state.me = None;
+        #[cfg(not(target_arch = "wasm32"))]
+        if platform::load_session(&self.official).is_some() {
+            // (signed in from here: that account's works come down too)
+            Self::move_to_pc(self.official.clone(), Some(url), |_| {});
+        }
+        vec![Cmd::Me]
+    }
+
     /// In the background, with nothing shown: this PC's tools fetched (or brought up to date), then the person's works
     /// on the official server brought to the PC's library (only those new or changed there). `local`: the PC's server
     /// the app already runs on, else one started for the move alone.
     #[cfg(not(target_arch = "wasm32"))]
-    fn move_to_pc(official_url: String, local: Option<String>) {
+    fn move_to_pc(official_url: String, local: Option<String>, ready: impl Fn(Msg) + Send + 'static) {
         platform::spawn(async move {
             let Ok(rt) = crate::localserver::ensure(|_| {}).await else { return };
-            let Some(session) = platform::load_session(&official_url) else { return };
+            let Some(session) = platform::load_session(&official_url) else {
+                // (no account: nothing to bring; Capikoma here opens as soon as its tools are ready)
+                if local.is_none()
+                    && let Ok(Ok(u)) = tokio::task::spawn_blocking(move || crate::localserver::start(&rt, None)).await
+                {
+                    crate::migrate::mark_pc();
+                    ready(Msg::PcReady(u));
+                }
+                return;
+            };
             let official = Client::new(&official_url, Some(session.clone()));
             let base = match local {
                 Some(u) => u,
@@ -353,12 +385,20 @@ impl CapikomaApp {
         // (Capikoma on this PC: its server beside the app, once its tools are here and every work came down; the
         // kept places and preferences stay the official server's, the same as before the move: localserver.rs, migrate.rs)
         let mut local = None;
+        let official = !platform::server_given() && server == platform::DEFAULT_SERVER;
+        // (no account kept here: Capikoma on this PC, nothing asked)
+        let no_account = platform::load_session(&server).is_none();
         #[cfg(not(target_arch = "wasm32"))]
-        if !platform::server_given() && server == platform::DEFAULT_SERVER && crate::migrate::use_local()
+        if official && (crate::migrate::use_local() || no_account)
             && let Some(rt) = crate::localserver::current()
         {
             match crate::localserver::start(&rt, platform::load_session(&server).as_deref()) {
-                Ok(url) => local = Some(url),
+                Ok(url) => {
+                    if no_account {
+                        crate::migrate::mark_pc();
+                    }
+                    local = Some(url)
+                }
                 Err(e) => log::warn!("local server: {e}"),
             }
         }
@@ -366,10 +406,7 @@ impl CapikomaApp {
             Some(url) => Client::new(url, None),
             None => Client::new(&server, platform::load_session(&server)),
         };
-        #[cfg(not(target_arch = "wasm32"))]
-        if !platform::server_given() && server == platform::DEFAULT_SERVER {
-            Self::move_to_pc(server.clone(), local.clone());
-        }
+
         let last = platform::load_kept("last", &server).and_then(|j| serde_json::from_str::<Here>(&j).ok());
         let prefs = platform::load_kept("prefs", &server).and_then(|j| serde_json::from_str(&j).ok());
         let (mut state, cmds) = State::boot(last, prefs);
@@ -407,9 +444,23 @@ impl CapikomaApp {
             worker_for: None,
             worker_seen: None,
             window: crate::window::Keeper::default(),
+            official: String::new(),
+            pc_url: None,
             tx,
             rx,
         };
+        app.state.on_pc = local.is_some();
+        app.state.pc_coming = official && local.is_none() && no_account && cfg!(not(target_arch = "wasm32"));
+        app.official = server.clone();
+        app.pc_url = local.clone();
+        #[cfg(not(target_arch = "wasm32"))]
+        if official {
+            let (tx, ctx) = (app.tx.clone(), cc.egui_ctx.clone());
+            Self::move_to_pc(server.clone(), local.clone(), move |m| {
+                let _ = tx.send(m);
+                ctx.request_repaint();
+            });
+        }
         app.use_look(&cc.egui_ctx);
         crate::desk::init(cc);
         crate::models::start(&cc.egui_ctx);
@@ -483,6 +534,18 @@ impl CapikomaApp {
             };
             match cmd {
                 Cmd::Me => platform::spawn(async move { send(Msg::Me(c.me().await)) }),
+                Cmd::SignInForPc => {
+                    self.client = Client::new(&self.official, None);
+                    self.state.pc_signin = true;
+                    self.state.me = None;
+                    self.state.screen = Screen::Login;
+                }
+                Cmd::BackToPc => {
+                    if let Some(u) = self.pc_url.clone() {
+                        let more = self.go_pc(u);
+                        self.run(outer, more);
+                    }
+                }
                 Cmd::SendCode(who) => {
                     let capibara = self.state.login.capibara;
                     platform::spawn(async move { send(Msg::CodeSent(c.login_code(&who, capibara).await)) })
@@ -1207,7 +1270,30 @@ impl eframe::App for CapikomaApp {
             {
                 self.sources = s;
             }
-            cmds.extend(self.state.update(m));
+            match m {
+                Msg::PcReady(url) => cmds.extend(self.go_pc(url)),
+                // (signed in from Capikoma on this PC: the session kept, Capikoma here started again with it for the
+                // paid AI, and the app back there)
+                #[cfg(not(target_arch = "wasm32"))]
+                Msg::Verified(Ok(())) if self.state.pc_signin => {
+                    self.state.login.busy = false;
+                    platform::save_session(&self.official, self.client.session().as_deref());
+                    let session = self.client.session();
+                    let (tx, ctx) = (self.tx.clone(), ctx.clone());
+                    if let Some(rt) = crate::localserver::current() {
+                        platform::spawn(async move {
+                            match tokio::task::spawn_blocking(move || crate::localserver::start(&rt, session.as_deref())).await {
+                                Ok(Ok(u)) => {
+                                    let _ = tx.send(Msg::PcReady(u));
+                                    ctx.request_repaint();
+                                }
+                                _ => log::warn!("local server again after the sign-in: it didn't start"),
+                            }
+                        });
+                    }
+                }
+                m => cmds.extend(self.state.update(m)),
+            }
         }
         while let Ok(f) = self.filed_rx.try_recv() {
             self.filed(&ctx, f);

@@ -26,6 +26,9 @@ pub struct NameEdit {
 #[derive(Debug)]
 pub enum Msg {
     Me(Res<Me>),
+    /// Capikoma on this PC is ready at this address (the app moves to it: someone with no account, or after signing in
+    /// from it for the paid AI).
+    PcReady(String),
     /// A `.koma` went in (Importar .koma, or one opened with the app): the server's answer, or the file left alone.
     KomaIn(Option<Res<serde_json::Value>>),
     /// Exportar la obra ended: where it is, or why not (None: nothing chosen).
@@ -208,6 +211,10 @@ impl Act {
 #[derive(Debug, Clone, PartialEq)]
 pub enum Cmd {
     Me,
+    /// From Capikoma on this PC: the sign-in of the official server, for the paid AI (the works stay on the PC).
+    SignInForPc,
+    /// Back to Capikoma on this PC without signing in.
+    BackToPc,
     /// Importar .koma: pick a file (None) or this one (opened with the app), and send it in.
     KomaIn(Option<String>),
     /// Exportar la obra: where to (the system's dialog), then the work as one `.koma` there.
@@ -1020,6 +1027,12 @@ pub struct State {
     pub updated_from: Option<String>,
     /// Capikoma never ran on this PC before: the welcome says what it is and how it works, not what changed.
     pub first_run: bool,
+    /// No account here and Capikoma on this PC is being made ready: the sign-in says the app opens without one soon.
+    pub pc_coming: bool,
+    /// The app runs on this PC (localserver.rs): its account menu offers the sign-in for the paid AI.
+    pub on_pc: bool,
+    /// The sign-in shown from Capikoma on this PC: it can go back without one.
+    pub pc_signin: bool,
     /// The welcome shows all of the version's news, not only its highlights.
     pub news_all: bool,
     /// The name being edited on the welcome.
@@ -1167,6 +1180,9 @@ impl Default for State {
             updated_to: None,
             updated_from: None,
             first_run: false,
+            pc_coming: false,
+            on_pc: false,
+            pc_signin: false,
             news_all: false,
             name_edit: None,
             reach: Reach::Unknown,
@@ -1414,6 +1430,8 @@ impl State {
                 vec![Cmd::KeepSession]
             }
             Msg::KomaIn(None) | Msg::KomaOut(None) => vec![],
+            // (the app takes it: app.rs go_pc)
+            Msg::PcReady(_) => vec![],
             Msg::KomaOut(Some(Ok(path))) => {
                 self.toast(format!("Obra exportada en {path}"), false);
                 vec![]

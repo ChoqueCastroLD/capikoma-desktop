@@ -85,6 +85,17 @@ fn form(s: &mut State, ui: &mut egui::Ui) -> Vec<Cmd> {
         go |= theme::Btn::primary("Mandarme el código").size(theme::Size::Lg).width(W).loading(s.login.busy).disabled(why_not).tip("Enter").show(ui).clicked();
         theme::error_line(ui, &s.login.form_err);
     }
+    // (no account needed: Capikoma on this PC opens by itself once its tools are here; the sign-in is for the paid AI)
+    if s.pc_coming {
+        ui.add_space(10.0);
+        ui.add(egui::Label::new(RichText::new("¿Sin cuenta? Capikoma se está preparando en tu PC: en un momento entras sin cuenta.").color(theme::muted())).wrap());
+    }
+    if s.pc_signin {
+        ui.add_space(10.0);
+        if link(ui, "Seguir sin cuenta") {
+            return vec![Cmd::BackToPc];
+        }
+    }
     if go { s.send_code() } else { vec![] }
 }
 

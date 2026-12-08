@@ -162,7 +162,13 @@ fn signed_in(app: &mut CapikomaApp, ui: &mut egui::Ui) -> Vec<Cmd> {
         app.state.go_library();
     }
     ui.add_space(24.0);
-    if Btn::secondary("Salir").icon("log-out").tip("Cerrar la sesión en esta PC").show(ui).clicked() {
+    // (Capikoma on this PC with no account: nothing to leave; the account is for the paid AI)
+    let no_account = app.state.on_pc && app.state.me.as_ref().is_none_or(|m| m.user.is_none());
+    if no_account {
+        if Btn::secondary("Entrar con tu cuenta").icon("log-in").tip("Para la IA de pago: tus obras siguen en tu PC").show(ui).clicked() {
+            cmds.push(Cmd::SignInForPc);
+        }
+    } else if Btn::secondary("Salir").icon("log-out").tip("Cerrar la sesión en esta PC").show(ui).clicked() {
         cmds = app.state.sign_out();
     }
     cmds
@@ -548,7 +554,8 @@ fn facts(app: &mut CapikomaApp, ui: &mut egui::Ui, checking: Option<(String, boo
         rows.push(("Servidor", vec![(host, theme::text()), (reach, reach_c)]));
     }
     // (this PC's card, and what its worker does for the studio)
-    let here = crate::ui::config::here();
+    // (lending this PC's GPU to a studio needs an account: without one here, nothing to say about its token)
+    let here = crate::ui::config::here().filter(|h| !((s.on_pc || s.pc_coming) && h.line.starts_with("Falta el token")));
     match (&app.gpu, &here) {
         (Some(g), Some(h)) => rows.push(("GPU", vec![(g.clone(), theme::text()), (h.line.clone(), crate::ui::config::here_color(h))])),
         (Some(g), None) => rows.push(("GPU", vec![(g.clone(), theme::text())])),

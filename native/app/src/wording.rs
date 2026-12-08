@@ -890,7 +890,13 @@ mod tests {
     /// The server's refusals a person never causes: a request the app doesn't make (a program's mistake), a worker's, or
     /// an agent's through a route they share. They're said by their status. One a person can cause goes in KNOWN or is
     /// written by the server as a Spanish sentence.
-    const PROGRAMS: [&str; 47] = [
+    const PROGRAMS: [&str; 52] = [
+        // (Capikoma on a PC asking the official server's AI for the pipeline: aiproxy.rs answers that program)
+        "proveedor desconocido",
+        "el cuerpo no es JSON",
+        "sin streaming: pide la respuesta entera",
+        "este servidor no tiene esa IA configurada",
+        "el modelo no respondió: {e}",
         // (a PC's upscale sent in parts: its own program answers, no person)
         "parte inválida",
         "falta la parte {i} de {parts}: envíala otra vez",
