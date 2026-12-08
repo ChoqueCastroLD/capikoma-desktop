@@ -143,4 +143,31 @@ mod tests {
         let due = due(&m, &[("a".into(), 10), ("b".into(), 12), ("c".into(), 1)]);
         assert_eq!(due, vec!["b".to_string(), "c".to_string()]);
     }
+
+    /// A whole pass between two real servers: `CAPIKOMA_MIGRATE_FROM` (the official one, its works) and
+    /// `CAPIKOMA_MIGRATE_TO` (the PC's, CAPIKOMA_LOCAL=1, its library `CAPIKOMA_LIBRARY`). scripts/migrate-check.sh runs it.
+    #[tokio::test]
+    #[ignore]
+    async fn every_work_comes_down_once() {
+        let (Ok(from), Ok(to)) = (std::env::var("CAPIKOMA_MIGRATE_FROM"), std::env::var("CAPIKOMA_MIGRATE_TO")) else { return };
+        let (official, local) = (Client::new(&from, None), Client::new(&to, None));
+        let theirs: Vec<String> = official.works().await.unwrap().into_iter().map(|w| w.id).collect();
+        assert!(!theirs.is_empty());
+        assert_eq!(run(&official, &local).await, (theirs.len(), 0));
+        let m = read();
+        assert!(m.done, "{m:?}");
+        let here: Vec<String> = local.works().await.unwrap().into_iter().map(|w| w.id).collect();
+        for id in &theirs {
+            assert!(here.contains(&m.works[id].here), "{id} not here: {here:?}");
+        }
+        // (nothing changed there: the next start brings nothing)
+        assert_eq!(run(&official, &local).await, (0, 0));
+        // (a page added there after the move: that work, and only it, comes again, the page with it)
+        let png = std::fs::read(std::env::var("CAPIKOMA_MIGRATE_PAGE").unwrap()).unwrap();
+        let r = reqwest::Client::new().put(format!("{from}/api/chapter/page?p={}&ch=c1&pg=p009", theirs[0])).body(png).send().await.unwrap();
+        assert!(r.status().is_success());
+        assert_eq!(run(&official, &local).await, (1, 0));
+        let lib = crate::localserver::library();
+        assert!(lib.join(&read().works[&theirs[0]].here).join("raw/c1/p009.png").is_file());
+    }
 }
