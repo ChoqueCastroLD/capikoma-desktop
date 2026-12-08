@@ -4,6 +4,11 @@ Cada versión, de la más nueva a la más antigua. La app muestra la de la versi
 
 ## (siguiente)
 
+## 3.78.0 (2026-12-08)
+
+- Limpieza con más herramientas. Dibujar: Lápiz, Línea (U, con su grosor), Recuadro, Bote de pintura y Degradado, con el color de frente. Retocar: Pincel corrector puntual, Parche, Desenfocar y Difuminar. Seleccionar: Lazo poligonal y Selección rápida.
+- Lo que dibujas con Línea, Recuadro y Degradado queda en la limpieza de la página, como lo pintado con el Pincel.
+
 ## 3.77.2 (2026-12-08)
 
 - Sin cuenta, el inicio ofrece Entrar con tu cuenta en vez de Salir, y ya no avisa de un token que falta.

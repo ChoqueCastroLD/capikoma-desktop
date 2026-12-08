@@ -30,6 +30,17 @@ pub enum Tool {
     Eyedropper,
     BubbleText,
     Restore,
+    PolyLasso,
+    Quick,
+    Pencil,
+    Line,
+    Rect,
+    Bucket,
+    Gradient,
+    Heal,
+    Patch,
+    Blur,
+    Smudge,
     Colors,
     TextTools,
     Guion,
@@ -131,7 +142,7 @@ impl Tool {
         }
     }
 
-    pub const ALL: [Tool; 29] = [
+    pub const ALL: [Tool; 40] = [
         Tool::Upscale,
         Tool::Select,
         Tool::Ellipse,
@@ -149,6 +160,17 @@ impl Tool {
         Tool::Eyedropper,
         Tool::BubbleText,
         Tool::Restore,
+        Tool::PolyLasso,
+        Tool::Quick,
+        Tool::Pencil,
+        Tool::Line,
+        Tool::Rect,
+        Tool::Bucket,
+        Tool::Gradient,
+        Tool::Heal,
+        Tool::Patch,
+        Tool::Blur,
+        Tool::Smudge,
         Tool::Colors,
         Tool::TextTools,
         Tool::Guion,
@@ -177,6 +199,10 @@ impl Tool {
             Tool::ContentFill => "Rellenar",
             Tool::BubbleText => "Quitar texto",
             Tool::Restore => "Restaurar",
+            Tool::PolyLasso => "Lazo recto",
+            Tool::Quick => "Selección rápida",
+            Tool::Heal => "Corrector",
+            Tool::Bucket => "Bote",
             t => t.help().name,
         }
     }
@@ -196,6 +222,17 @@ impl Tool {
             CleanTool::Eraser => Tool::Eraser,
             CleanTool::Bubble => Tool::BubbleText,
             CleanTool::Restore => Tool::Restore,
+            CleanTool::PolyLasso => Tool::PolyLasso,
+            CleanTool::Quick => Tool::Quick,
+            CleanTool::Pencil => Tool::Pencil,
+            CleanTool::Line => Tool::Line,
+            CleanTool::Rect => Tool::Rect,
+            CleanTool::Bucket => Tool::Bucket,
+            CleanTool::Gradient => Tool::Gradient,
+            CleanTool::Heal => Tool::Heal,
+            CleanTool::Patch => Tool::Patch,
+            CleanTool::Blur => Tool::Blur,
+            CleanTool::Smudge => Tool::Smudge,
         }
     }
 
@@ -331,6 +368,158 @@ impl Tool {
                 cost: None,
                 key: None,
                 shortcut: NO_KEY,
+                hint: None,
+            },
+            Tool::PolyLasso => Help {
+                icon: "pentagon",
+                name: "Lazo poligonal",
+                tip: "Lazo poligonal: marca una zona de lados rectos, clic en cada esquina",
+                purpose: "Marca una zona de lados rectos: viñetas, carteles, bordes de globo cuadrados. No borra nada por sí solo.",
+                steps: &[
+                    "Elige la herramienta y haz clic en cada esquina de la zona.",
+                    "Doble clic, o clic en el primer punto, la cierra.",
+                    "Pulsa Rellenar o Quitar con IA para borrar lo que marcaste.",
+                ],
+                takes: Takes::Now("Al momento."),
+                cost: None,
+                key: None,
+                shortcut: NO_KEY,
+                hint: Some("Con Mayús los lados van rectos o a 45 grados."),
+            },
+            Tool::Quick => Help {
+                icon: "brush",
+                name: "Selección rápida",
+                tip: "Selección rápida: pinta sobre una zona y la selección se ajusta a sus bordes",
+                purpose: "Selecciona pintando: la selección crece hasta los bordes del dibujo, para un personaje o un globo de forma irregular.",
+                steps: &[
+                    "Elige la herramienta y ajusta el Tamaño.",
+                    "Pinta dentro de lo que quieres seleccionar. Con Mayús añades otra zona; con Alt quitas. Ctrl+D quita la selección.",
+                    "Pulsa Rellenar o Quitar con IA para borrar lo seleccionado.",
+                ],
+                takes: Takes::Now("Al momento, mientras pintas."),
+                cost: None,
+                key: None,
+                shortcut: "El tamaño, con [ y ].",
+                hint: None,
+            },
+            Tool::Pencil => Help {
+                icon: "pencil",
+                name: "Lápiz",
+                tip: "Lápiz: trazo de borde duro, sin suavizado",
+                purpose: "Pinta con el borde duro, píxel a píxel. Sirve para reponer líneas finas y tramas sin que el borde se vea borroso.",
+                steps: &["Elige la herramienta y ajusta el Tamaño.", "Pinta. Mayús y clic traza una recta desde el último punto.", "Se guarda solo."],
+                takes: Takes::Now("Al momento, mientras pintas."),
+                cost: None,
+                key: None,
+                shortcut: "El tamaño, con [ y ].",
+                hint: None,
+            },
+            Tool::Line => Help {
+                icon: "slash",
+                name: "Línea",
+                tip: "Línea: traza una recta con el color de frente",
+                purpose: "Traza una línea recta con el color de frente: bordes de viñeta, marcos y líneas de velocidad que se borraron.",
+                steps: &[
+                    "Elige la herramienta y ajusta el Grosor.",
+                    "Arrastra desde un extremo hasta el otro. Con Mayús la línea va recta o a 45 grados.",
+                    "La línea queda pintada en la limpieza. Se deshace con Ctrl+Z.",
+                ],
+                takes: Takes::Now("Al momento."),
+                cost: None,
+                key: Some("U"),
+                shortcut: "U. Mayús la endereza.",
+                hint: None,
+            },
+            Tool::Rect => Help {
+                icon: "square",
+                name: "Recuadro",
+                tip: "Recuadro: un rectángulo lleno con el color de frente",
+                purpose: "Pinta un rectángulo lleno con el color de frente: tapa un cartel, repone el blanco de un globo cuadrado o el negro de una viñeta.",
+                steps: &["Elige la herramienta.", "Arrastra de una esquina a la opuesta. Con Mayús sale un cuadrado; con Alt crece desde el centro.", "Queda pintado en la limpieza."],
+                takes: Takes::Now("Al momento."),
+                cost: None,
+                key: None,
+                shortcut: NO_KEY,
+                hint: None,
+            },
+            Tool::Bucket => Help {
+                icon: "paint-bucket",
+                name: "Bote de pintura",
+                tip: "Bote de pintura: llena con el color de frente la zona de un mismo color",
+                purpose: "Llena de un clic la zona de un mismo color con el color de frente: el fondo de un globo, una viñeta lisa.",
+                steps: &["Elige el color de frente (el Cuentagotas lo toma de la página).", "Haz clic dentro de la zona.", "Se guarda solo."],
+                takes: Takes::Now("Al momento."),
+                cost: None,
+                key: None,
+                shortcut: NO_KEY,
+                hint: Some("Con una selección hecha, solo llena dentro de ella."),
+            },
+            Tool::Gradient => Help {
+                icon: "blend",
+                name: "Degradado",
+                tip: "Degradado: pasa del color de frente al de fondo",
+                purpose: "Pinta un paso suave del color de frente al de fondo: cielos y fondos degradados que quedaron con texto encima.",
+                steps: &[
+                    "Elige los dos colores: el de frente y el de fondo.",
+                    "Selecciona la zona si no quieres que cubra toda la página.",
+                    "Arrastra en la dirección del degradado. Se guarda solo.",
+                ],
+                takes: Takes::Now("Al momento."),
+                cost: None,
+                key: None,
+                shortcut: NO_KEY,
+                hint: None,
+            },
+            Tool::Heal => Help {
+                icon: "bandage",
+                name: "Pincel corrector puntual",
+                tip: "Pincel corrector puntual: pinta encima y se funde con la textura de alrededor",
+                purpose: "Pinta sobre una mancha, una letra suelta o un resto de texto y lo cambia por la textura que lo rodea, sin elegir de dónde.",
+                steps: &["Elige la herramienta y ajusta el Tamaño a algo más que lo que quieres tapar.", "Pinta encima.", "Se guarda solo."],
+                takes: Takes::Now("Al momento, al soltar."),
+                cost: None,
+                key: None,
+                shortcut: "El tamaño, con [ y ].",
+                hint: Some("En fondos planos va mejor Rellenar o el Pincel IA; en tramas y texturas, este."),
+            },
+            Tool::Patch => Help {
+                icon: "square-dashed",
+                name: "Parche",
+                tip: "Parche: tapa una zona con otra parte de la página",
+                purpose: "Cambia una zona por otra de la página, fundiendo el borde: tramas, cielos y fondos con textura.",
+                steps: &[
+                    "Elige la herramienta y rodea lo que quieres tapar.",
+                    "Arrastra la zona marcada hasta una parte limpia con la misma textura.",
+                    "Al soltar, lo de esa parte tapa lo rodeado. Se guarda solo.",
+                ],
+                takes: Takes::Now("Al momento, al soltar."),
+                cost: None,
+                key: None,
+                shortcut: NO_KEY,
+                hint: None,
+            },
+            Tool::Blur => Help {
+                icon: "droplet",
+                name: "Desenfocar",
+                tip: "Desenfocar: suaviza bordes y restos donde pintas",
+                purpose: "Suaviza donde pasas: el borde de un relleno que se nota, restos de letras en un fondo borroso.",
+                steps: &["Elige la herramienta y ajusta el Tamaño y la Fuerza.", "Pasa por encima. Cuantas más pasadas, más suave.", "Se guarda solo."],
+                takes: Takes::Now("Al momento, mientras pintas."),
+                cost: None,
+                key: None,
+                shortcut: "El tamaño, con [ y ].",
+                hint: None,
+            },
+            Tool::Smudge => Help {
+                icon: "waves",
+                name: "Difuminar",
+                tip: "Difuminar: arrastra el color como con el dedo",
+                purpose: "Arrastra el color de donde empiezas hacia donde vas, como con el dedo: une un relleno con el dibujo de al lado.",
+                steps: &["Elige la herramienta y ajusta el Tamaño y la Fuerza.", "Arrastra desde el color que quieres llevar.", "Se guarda solo."],
+                takes: Takes::Now("Al momento, mientras pintas."),
+                cost: None,
+                key: None,
+                shortcut: "El tamaño, con [ y ].",
                 hint: None,
             },
             Tool::Eyedropper => Help {
@@ -796,9 +985,10 @@ pub fn worker_upscaled(before: (u64, u64, f64), now: (u64, u64, f64)) -> Option<
 }
 
 /// The tools each of Limpieza's groups explains.
-pub const SELECTING: &[Tool] = &[Tool::Select, Tool::Ellipse, Tool::Lasso, Tool::Wand, Tool::TextPieces];
-pub const PAINTING: &[Tool] =
-    &[Tool::RemoveBrush, Tool::GenFill, Tool::BubbleText, Tool::Brush, Tool::Eraser, Tool::Restore, Tool::CloneStamp, Tool::Eyedropper, Tool::Colors];
+pub const SELECTING: &[Tool] = &[Tool::Select, Tool::Ellipse, Tool::Lasso, Tool::PolyLasso, Tool::Wand, Tool::Quick, Tool::TextPieces];
+pub const PAINTING: &[Tool] = &[Tool::RemoveBrush, Tool::GenFill, Tool::BubbleText, Tool::Brush, Tool::Eraser, Tool::Restore, Tool::CloneStamp];
+pub const DRAWING: &[Tool] = &[Tool::Pencil, Tool::Line, Tool::Rect, Tool::Bucket, Tool::Gradient, Tool::Eyedropper, Tool::Colors];
+pub const RETOUCHING: &[Tool] = &[Tool::Heal, Tool::Patch, Tool::Blur, Tool::Smudge];
 pub const ON_SELECTION: &[Tool] = &[Tool::ContentFill, Tool::RemoveAi, Tool::Stroke];
 
 /// The next entry to place after `k`: not placed, not empty.
@@ -923,7 +1113,7 @@ mod tests {
     #[test]
     fn keys_are_capishots_and_each_is_one_tool() {
         let keys: Vec<&str> = Tool::ALL.iter().filter_map(|t| t.help().key).collect();
-        assert_eq!(keys, ["M", "Mayús+M", "L", "W", "Mayús+W", "J", "B", "E", "S", "I", "G", "X"]);
+        assert_eq!(keys, ["M", "Mayús+M", "L", "W", "Mayús+W", "J", "B", "E", "S", "I", "G", "U", "X"]);
     }
 
     #[test]

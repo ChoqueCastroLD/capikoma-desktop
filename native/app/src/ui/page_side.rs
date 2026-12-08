@@ -505,6 +505,7 @@ fn clean_tools(app: &mut CapikomaApp, ui: &mut egui::Ui) -> Vec<Cmd> {
         CleanTool::Eraser,
         CleanTool::Clone,
         CleanTool::Eyedropper,
+        CleanTool::Line,
     ] {
         if Tool::of_clean(t).help().key.is_some_and(|k| tools::key_pressed(app, ui, k)) {
             pick = Some(t);
@@ -524,6 +525,16 @@ fn clean_tools(app: &mut CapikomaApp, ui: &mut egui::Ui) -> Vec<Cmd> {
         cmds.extend(app.state.open_group(tools_catalog::PAINTING, in_hand));
     }
     grid(ui, &CleanTool::PAINTING, on, &mut pick, paid_off);
+    ui.add_space(SECTION - GRID_GAP);
+    if tools::group_label(ui, "Dibujar", None) {
+        cmds.extend(app.state.open_group(tools_catalog::DRAWING, in_hand));
+    }
+    grid(ui, &CleanTool::DRAWING, on, &mut pick, false);
+    ui.add_space(SECTION - GRID_GAP);
+    if tools::group_label(ui, "Retocar", None) {
+        cmds.extend(app.state.open_group(tools_catalog::RETOUCHING, in_hand));
+    }
+    grid(ui, &CleanTool::RETOUCHING, on, &mut pick, false);
     // (its key pressed before the page's documents are here: taken as soon as they are)
     if !live && let Some(t) = pick.take() {
         app.editor.after_open.clean_tool = Some(t);
@@ -717,6 +728,34 @@ fn options_line(app: &mut CapikomaApp, ui: &mut egui::Ui, on: Option<CleanTool>)
                     app.editor.wand_tolerance = tol;
                 }
                 ui.checkbox(&mut app.editor.wand_contiguous, RichText::new("Contiguo").size(theme::fs_sm())).on_hover_text("Solo lo que está unido a tu clic");
+            }
+            Some(CleanTool::Blur | CleanTool::Smudge) => {
+                let (mut size, mut strength) = (app.editor.brush_size(), app.editor.strength());
+                if tools::slider(ui, "Tamaño", &mut size, 1.0..=300.0, " px", "También con [ y ]", true, half) {
+                    app.editor.set_brush_size(size);
+                }
+                if tools::slider(ui, "Fuerza", &mut strength, 1.0..=100.0, " %", "Cuánto cambia cada pasada", false, half) {
+                    app.editor.set_strength(strength);
+                }
+            }
+            Some(CleanTool::Line) => {
+                let mut w = app.editor.line_weight();
+                if tools::slider(ui, "Grosor", &mut w, 1.0..=100.0, " px", "El ancho de la línea, con el color de frente", true, half) {
+                    app.editor.set_line_weight(w);
+                }
+                tools::line(ui, Some("Mayús la endereza"), theme::muted());
+            }
+            Some(CleanTool::Rect) => tools::line(ui, Some("Arrastra: lleno con el color de frente. Mayús, cuadrado"), theme::muted()),
+            Some(CleanTool::Bucket) => tools::line(ui, Some("Clic en la zona: se llena con el color de frente"), theme::muted()),
+            Some(CleanTool::Gradient) => tools::line(ui, Some("Arrastra: del color de frente al de fondo"), theme::muted()),
+            Some(CleanTool::Patch) => tools::line(ui, Some("Rodea lo que tapas y arrástralo a una parte limpia"), theme::muted()),
+            Some(CleanTool::PolyLasso) => tools::line(ui, Some("Clic en cada esquina; doble clic la cierra"), theme::muted()),
+            Some(CleanTool::Quick) => {
+                let mut size = app.editor.brush_size();
+                if tools::slider(ui, "Tamaño", &mut size, 1.0..=300.0, " px", "También con [ y ]", true, half) {
+                    app.editor.set_brush_size(size);
+                }
+                tools::line(ui, Some("Mayús añade, Alt quita"), theme::muted());
             }
             Some(t) if t.sized() => {
                 let (mut size, mut hard) = (app.editor.brush_size(), app.editor.brush_hardness() * 100.0);

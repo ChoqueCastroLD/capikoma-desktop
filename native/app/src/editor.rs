@@ -1232,21 +1232,35 @@ pub enum CleanTool {
     Bubble,
     /// Restaurar de la base's brush: Capishot's eraser on `_fondo`, the base shows.
     Restore,
+    /// Lazo poligonal: straight sides, a click each corner.
+    PolyLasso,
+    /// Selección rápida: a brush whose selection grows to the drawing's edges.
+    Quick,
+    /// Lápiz: hard-edged strokes, pixel by pixel.
+    Pencil,
+    /// Línea and Rectángulo: Capishot's shapes, joined into `_fondo` when drawn (`bring_shapes`).
+    Line,
+    Rect,
+    /// Bote de pintura: fills the area of one colour with the foreground.
+    Bucket,
+    Gradient,
+    /// Corrector puntual: Capishot's spot healing brush.
+    Heal,
+    Patch,
+    Blur,
+    Smudge,
 }
 
 impl CleanTool {
-    pub const SELECTING: [CleanTool; 5] = [CleanTool::Select, CleanTool::Ellipse, CleanTool::Lasso, CleanTool::Wand, CleanTool::TextPieces];
-    pub const PAINTING: [CleanTool; 8] = [
-        CleanTool::RemoveAi,
-        CleanTool::GenFill,
-        CleanTool::Bubble,
-        CleanTool::Brush,
-        CleanTool::Eraser,
-        CleanTool::Restore,
-        CleanTool::Clone,
-        CleanTool::Eyedropper,
-    ];
-    pub const ALL: [CleanTool; 13] = [
+    pub const SELECTING: [CleanTool; 7] =
+        [CleanTool::Select, CleanTool::Ellipse, CleanTool::Lasso, CleanTool::PolyLasso, CleanTool::Wand, CleanTool::Quick, CleanTool::TextPieces];
+    pub const PAINTING: [CleanTool; 7] =
+        [CleanTool::RemoveAi, CleanTool::GenFill, CleanTool::Bubble, CleanTool::Brush, CleanTool::Eraser, CleanTool::Restore, CleanTool::Clone];
+    /// Dibujar: lines, shapes and fills, in the foreground colour.
+    pub const DRAWING: [CleanTool; 6] = [CleanTool::Pencil, CleanTool::Line, CleanTool::Rect, CleanTool::Bucket, CleanTool::Gradient, CleanTool::Eyedropper];
+    /// Retocar: textures and edges mended by hand.
+    pub const RETOUCHING: [CleanTool; 4] = [CleanTool::Heal, CleanTool::Patch, CleanTool::Blur, CleanTool::Smudge];
+    pub const ALL: [CleanTool; 24] = [
         CleanTool::Select,
         CleanTool::Ellipse,
         CleanTool::Lasso,
@@ -1260,6 +1274,17 @@ impl CleanTool {
         CleanTool::Restore,
         CleanTool::Clone,
         CleanTool::Eyedropper,
+        CleanTool::PolyLasso,
+        CleanTool::Quick,
+        CleanTool::Pencil,
+        CleanTool::Line,
+        CleanTool::Rect,
+        CleanTool::Bucket,
+        CleanTool::Gradient,
+        CleanTool::Heal,
+        CleanTool::Patch,
+        CleanTool::Blur,
+        CleanTool::Smudge,
     ];
 
     /// Its id in Capishot (`Host::set_tool`).
@@ -1277,12 +1302,39 @@ impl CleanTool {
             CleanTool::Eraser | CleanTool::Restore => "eraser",
             CleanTool::Eyedropper => "eyedropper",
             CleanTool::Bubble => "bubbleTextRemover",
+            CleanTool::PolyLasso => "polygonLasso",
+            CleanTool::Quick => "quickSelection",
+            CleanTool::Pencil => "pencil",
+            CleanTool::Line => "line",
+            CleanTool::Rect => "rectangle",
+            CleanTool::Bucket => "paintBucket",
+            CleanTool::Gradient => "gradient",
+            CleanTool::Heal => "spotHealing",
+            CleanTool::Patch => "patch",
+            CleanTool::Blur => "blur",
+            CleanTool::Smudge => "smudge",
         }
     }
 
     /// The tools that paint with a size.
     pub fn sized(self) -> bool {
-        matches!(self, CleanTool::RemoveAi | CleanTool::Clone | CleanTool::Brush | CleanTool::Eraser | CleanTool::Restore)
+        matches!(
+            self,
+            CleanTool::RemoveAi
+                | CleanTool::Clone
+                | CleanTool::Brush
+                | CleanTool::Eraser
+                | CleanTool::Restore
+                | CleanTool::Pencil
+                | CleanTool::Heal
+                | CleanTool::Blur
+                | CleanTool::Smudge
+        )
+    }
+
+    /// Línea and Rectángulo: what they draw is a shape layer of its own, joined into `_fondo` (`Editor::bring_shapes`).
+    pub fn shapes(self) -> bool {
+        matches!(self, CleanTool::Line | CleanTool::Rect)
     }
 
     /// The tools that make a selection.
@@ -1556,6 +1608,11 @@ impl Editor {
         if !self.pieces_hidden.is_empty() && !self.cap.host.jobs().iter().any(|j| j.command == crate::textsearch::DETECT) {
             let over = std::mem::take(&mut self.pieces_hidden);
             self.set_shown(&over, true);
+        }
+        // (a line or a rectangle just drawn: into the clean, the one layer that reaches the server)
+        #[cfg(not(target_arch = "wasm32"))]
+        if self.clean_tool.is_some_and(CleanTool::shapes) && !self.full() {
+            self.bring_shapes();
         }
         #[cfg(not(target_arch = "wasm32"))]
         if self.local_clean.is_some() {
@@ -3332,6 +3389,9 @@ impl Editor {
             // (Pincel IA from what shows, the base too: after Borrador or Restaurar `_fondo` is empty there, and its own pixels
             // gave the model nothing to fill from)
             self.cap.view.app_mut().ui.tool_options.sample_all.remove_ai = true;
+            // (Degradado paints `_fondo` itself: Capishot's live one makes a Gradient Fill layer of its own, which would stay
+            // on this PC)
+            self.cap.view.app_mut().ui.tool_options.gradient_classic = true;
             // (the Varita's clicks are the app's: `ui`)
             self.cap.host.set_tool(if t == CleanTool::Wand { "hand" } else { t.tool() }).map_err(err)?;
         } else {
@@ -3514,6 +3574,32 @@ impl Editor {
             CLEAN_ON_THE_LAYER.clone_into(output);
         }
         (picked || merged).then_some("En la página el resultado va a la limpia. Para dejarlo en capas aparte, usa Capishot completo")
+    }
+
+    /// Línea and Rectángulo draw a shape layer of their own: each one, once drawn, joins `_fondo` (pixels, as the brush's),
+    /// so what is drawn reaches the server and the next stroke paints on the clean again. -> How many joined.
+    #[cfg(not(target_arch = "wasm32"))]
+    pub(crate) fn bring_shapes(&mut self) -> usize {
+        // (still being drawn: Capishot makes the layer when the drag ends)
+        if !self.cap.host.jobs().is_empty() {
+            return 0;
+        }
+        let Some(page) = self.open.as_ref().map(|o| o.page) else { return 0 };
+        let Ok(tree) = self.cap.host.inspect(page, InspectOptions::default()) else { return 0 };
+        let shapes: Vec<u64> = tree["layers"].as_array().into_iter().flatten().filter(|l| l["kind"] == "Shape").filter_map(|l| l["id"].as_u64()).collect();
+        let mut n = 0;
+        for id in shapes {
+            // (right over `_fondo`, where it was drawn with `_fondo` active)
+            match self.cap.host.execute_with("layer.mergeDown", json!({"layer": id}), ExecOptions::on(page)) {
+                Ok(_) => n += 1,
+                Err(e) => log::warn!("a shape into the clean: {e}"),
+            }
+        }
+        if n > 0 {
+            let _ = self.clean_ready();
+            self.fondo_rev = self.fondo_pixel_rev();
+        }
+        n
     }
 
     /// A block's menu has its own "Resultado en", which can't be reached from here: a layer it made joins `_fondo`, the one
@@ -3772,6 +3858,24 @@ impl Editor {
         if let Err(e) = self.cap.host.execute("tools.setBrush", json!({"hardness": h.clamp(0.0, 1.0)})) {
             log::warn!("brush hardness: {e}");
         }
+    }
+
+    /// Línea's width in pixels (Capishot's line weight).
+    pub fn line_weight(&mut self) -> f32 {
+        self.cap.view.app_mut().ui.tool_options.line_weight
+    }
+
+    pub fn set_line_weight(&mut self, px: f32) {
+        self.cap.view.app_mut().ui.tool_options.line_weight = px.clamp(1.0, 100.0);
+    }
+
+    /// Desenfocar's and Difuminar's strength, 0 to 100.
+    pub fn strength(&mut self) -> f32 {
+        self.cap.view.app_mut().ui.tool_options.strength
+    }
+
+    pub fn set_strength(&mut self, pct: f32) {
+        self.cap.view.app_mut().ui.tool_options.strength = pct.clamp(1.0, 100.0);
     }
 
     /// The Tampón has a source to clone from.
@@ -5850,6 +5954,37 @@ mod tests {
         e.other_rev += 1;
         assert!(e.retouched(), "a change on it is something to send");
         e.set_full(false, FullTheme::Host);
+    }
+
+    #[test]
+    fn every_clean_tool_is_one_of_capishots() {
+        let ids: Vec<String> = photocraft_ui_egui::state::Tool::ALL.iter().map(|t| t.id()).collect();
+        for t in CleanTool::ALL {
+            assert!(ids.iter().any(|i| i == t.tool()), "{t:?}: Capishot has no tool {:?}", t.tool());
+        }
+    }
+
+    #[test]
+    fn a_line_and_a_rectangle_end_in_the_clean() {
+        // (Línea and Rectángulo make a shape layer of their own: it would stay on this PC, not reach the server)
+        let mut e = editor_with_page();
+        for (tool, shape) in [
+            (CleanTool::Line, json!({"kind": "line", "from": [1, 1], "to": [9, 9], "weight": 2})),
+            (CleanTool::Rect, json!({"kind": "rect", "rect": [2, 2, 5, 5]})),
+        ] {
+            e.set_clean_tool(Some(tool)).unwrap();
+            let page = e.open.as_ref().unwrap().page;
+            let before = e.fondo_pixel_rev();
+            let mut params = shape;
+            params["fill"] = json!("#000000");
+            e.cap.host.execute_with("shape.create", params, ExecOptions::on(page)).unwrap();
+            let shapes = |e: &mut Editor| tree(e).as_array().into_iter().flatten().filter(|l| l["kind"] == "Shape").count();
+            assert_eq!(shapes(&mut e), 1, "{tool:?} drew its shape layer");
+            assert_eq!(e.bring_shapes(), 1);
+            assert_eq!(shapes(&mut e), 0, "{tool:?}: joined");
+            assert!(e.top_id(FONDO).is_some(), "the clean is still there, by its name");
+            assert_ne!(e.fondo_pixel_rev(), before, "{tool:?}: its pixels are on the clean");
+        }
     }
 
     #[test]
