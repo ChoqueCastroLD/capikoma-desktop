@@ -105,7 +105,8 @@ pub fn another_runs() -> bool {
 #[cfg(not(target_arch = "wasm32"))]
 pub fn hand_link() {
     let prefix = format!("{}://", crate::link::SCHEME);
-    if let Some(l) = std::env::args().skip(1).find(|a| a.starts_with(&prefix)) {
+    // (or a .koma opened with the app: its path, imported by the copy that takes it)
+    if let Some(l) = std::env::args().skip(1).find(|a| a.starts_with(&prefix) || a.to_lowercase().ends_with(".koma")) {
         crate::platform::save_kept("link", "app", &l);
         if let Some(ctx) = CTX.get() {
             ctx.request_repaint();

@@ -44,6 +44,9 @@ pub enum Format {
     Psd,
     /// Always optimized (Optimizar): the format the pages go up to Capibara in.
     Webp,
+    /// The chapter (or the page) as a Capikoma project, `.koma`: its PSDs, raws, guion and the rest, one file to keep or
+    /// pass to someone, opened with Importar .koma (server's api/koma).
+    Koma,
 }
 
 impl Format {
@@ -53,6 +56,7 @@ impl Format {
             Format::Jpg => "jpg",
             Format::Psd => "psd",
             Format::Webp => "webp",
+            Format::Koma => "koma",
         }
     }
 
@@ -63,6 +67,7 @@ impl Format {
             Format::Jpg => "JPG",
             Format::Psd => "PSD",
             Format::Webp => "WebP",
+            Format::Koma => ".koma",
         }
     }
 
@@ -121,6 +126,10 @@ pub fn page_name(at: usize, total: usize, format: Format) -> String {
 /// What goes out, in the chapter's reading order: a page keeps its number whichever else goes with it. A language's
 /// page with no PSD yet is its raw (what the page shows); a PSD format leaves out a page that has none.
 pub fn plan(pages: &[PageStatus], only: Option<&str>, lang: &str, format: Format) -> Vec<Item> {
+    if format == Format::Koma {
+        // (one file, made by the server from the chapter's own files: or that page's)
+        return if pages.is_empty() { vec![] } else { vec![Item { page: only.unwrap_or_default().to_string(), layer: "koma".into(), name: "proyecto.koma".into() }] };
+    }
     pages
         .iter()
         .enumerate()
@@ -152,6 +161,10 @@ pub struct NotReady {
 /// all of them are.
 pub fn not_ready(c: &Chapter, langs: &[String], only: Option<&str>, lang: &str, format: Format) -> NotReady {
     let mut n = NotReady::default();
+    if format == Format::Koma {
+        // (a project carries the work as it is, finished or not)
+        return n;
+    }
     if format != Format::Psd && lang == RAW {
         n.pages = c.pages.iter().filter(|p| only.is_none_or(|o| o == p.page)).count();
         return n;
@@ -225,7 +238,7 @@ pub fn safe_name(s: &str) -> String {
 /// What the export is called on disk, without an extension: the work, the chapter, the language; with a page, its number.
 pub fn stem(title: &str, chapter: &str, lang: &str, format: Format, item: Option<&Item>) -> String {
     let mut s = format!("{title} {}", chapter.replace('/', " "));
-    if format != Format::Psd {
+    if format != Format::Psd && format != Format::Koma {
         s.push(' ');
         s.push_str(lang);
     }
@@ -691,7 +704,7 @@ pub fn same_format(mime: &str, format: Format) -> bool {
         Format::Png => mime == "image/png",
         Format::Jpg => mime == "image/jpeg",
         Format::Webp => mime == "image/webp",
-        Format::Psd => true,
+        Format::Psd | Format::Koma => true,
     }
 }
 
@@ -838,6 +851,10 @@ mod run {
     /// One page's answer, and what it is.
     async fn fetch(c: &Client, r: &Run, item: &Item) -> Result<reqwest::Response, Stop> {
         // (Optimizar on the server can take a minute on a long page: as long as its own limit)
+        if r.format == Format::Koma {
+            let pages: Vec<String> = if item.page.is_empty() { vec![] } else { vec![item.page.clone()] };
+            return patient(c.export_koma(&r.work, &r.chapter, &pages), &r.cancel, SILENCE).await?.map_err(|e| Stop::Why(super::fetch_why(&e, &item.page)));
+        }
         let opt = r.format.opt(r.optimize);
         let silence = if opt.is_some() { OPTIMIZE_SILENCE } else { SILENCE };
         patient(c.export_page(&r.work, &r.chapter, &item.page, &item.layer, opt), &r.cancel, silence).await?.map_err(|e| Stop::Why(super::fetch_why(&e, &item.page)))

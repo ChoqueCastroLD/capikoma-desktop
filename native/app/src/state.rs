@@ -26,6 +26,10 @@ pub struct NameEdit {
 #[derive(Debug)]
 pub enum Msg {
     Me(Res<Me>),
+    /// A `.koma` went in (Importar .koma, or one opened with the app): the server's answer, or the file left alone.
+    KomaIn(Option<Res<serde_json::Value>>),
+    /// Exportar la obra ended: where it is, or why not (None: nothing chosen).
+    KomaOut(Option<Result<String, String>>),
     CodeSent(Res<String>),
     /// The code typed back answered: the session opened (with what went wrong taking the invitation, if one went).
     Verified(Res<()>),
@@ -204,6 +208,10 @@ impl Act {
 #[derive(Debug, Clone, PartialEq)]
 pub enum Cmd {
     Me,
+    /// Importar .koma: pick a file (None) or this one (opened with the app), and send it in.
+    KomaIn(Option<String>),
+    /// Exportar la obra: where to (the system's dialog), then the work as one `.koma` there.
+    KomaOut(String),
     SaveName(String),
     SendCode(String),
     Verify {
@@ -1405,6 +1413,38 @@ impl State {
                 }
                 vec![Cmd::KeepSession]
             }
+            Msg::KomaIn(None) | Msg::KomaOut(None) => vec![],
+            Msg::KomaOut(Some(Ok(path))) => {
+                self.toast(format!("Obra exportada en {path}"), false);
+                vec![]
+            }
+            Msg::KomaOut(Some(Err(e))) => {
+                self.toast(format!("No se pudo exportar la obra. {e}"), true);
+                vec![]
+            }
+            Msg::KomaIn(Some(Err(e))) => {
+                self.toast(format!("No se pudo importar el .koma. {}", crate::wording::server_error_es(e.status, &e.error)), true);
+                vec![]
+            }
+            Msg::KomaIn(Some(Ok(v))) => {
+                let name = v["name"].as_str().filter(|n| !n.is_empty()).or(v["id"].as_str()).unwrap_or("La obra").to_string();
+                let n = |k: &str| v[k].as_u64().unwrap_or(0) as usize;
+                let conflicts = v["conflicts"].as_array().map_or(0, Vec::len);
+                let mut line = if v["new"] == true {
+                    format!("{name} está en tus obras.")
+                } else {
+                    let changed = n("added") + n("replaced");
+                    if changed == 0 { format!("{name} ya estaba al día.") } else { format!("{name}: {} actualizados.", crate::library::plural(changed, "archivo", "archivos")) }
+                };
+                if conflicts > 0 {
+                    line.push_str(&format!(
+                        " {} cambiadas en los dos lados: quedó la tuya y la otra está aparte para elegir.",
+                        crate::library::plural(conflicts, "página", "páginas")
+                    ));
+                }
+                self.toast(line, false);
+                vec![Cmd::Works]
+            }
             Msg::Works(r) => {
                 let works = match r {
                     Ok(w) => w,
@@ -2378,6 +2418,9 @@ impl State {
     /// A link that opened the app: a place opens now if the works are open, else after the sign-in and the models
     /// (`follow_link`).
     pub fn link_arrived(&mut self, text: &str) -> Vec<Cmd> {
+        if text.to_lowercase().ends_with(".koma") {
+            return vec![Cmd::KomaIn(Some(text.to_string()))];
+        }
         let Some(place) = crate::link::parse(text) else {
             self.toast("Ese enlace no lleva a ninguna parte.", true);
             return vec![];
@@ -3393,7 +3436,8 @@ impl State {
         let title = self.title(&d.work);
         let parent = std::path::PathBuf::from(&d.parent);
         let taken = |n: &str| parent.join(n).exists() || crate::export::tmp_of(&parent.join(n)).exists();
-        let single = d.page.is_some();
+        // (a .koma is one file, whatever it holds)
+        let single = d.page.is_some() || d.format == crate::export::Format::Koma;
         let ext = if single {
             d.format.ext()
         } else if d.dest == Dest::Zip {

@@ -318,6 +318,27 @@ pub struct CapikomaApp {
 }
 
 impl CapikomaApp {
+    /// In the background, with nothing shown: this PC's tools fetched (or brought up to date), then the person's works
+    /// on the official server brought to the PC's library (only those new or changed there). `local`: the PC's server
+    /// the app already runs on, else one started for the move alone.
+    #[cfg(not(target_arch = "wasm32"))]
+    fn move_to_pc(official_url: String, local: Option<String>) {
+        platform::spawn(async move {
+            let Ok(rt) = crate::localserver::ensure(|_| {}).await else { return };
+            let Some(session) = platform::load_session(&official_url) else { return };
+            let official = Client::new(&official_url, Some(session.clone()));
+            let base = match local {
+                Some(u) => u,
+                None => match tokio::task::spawn_blocking(move || crate::localserver::start(&rt, Some(&session))).await {
+                    Ok(Ok(u)) => u,
+                    _ => return,
+                },
+            };
+            let (ok, bad) = crate::migrate::run(&official, &Client::new(&base, None)).await;
+            log::info!("works to this PC: {ok} moved, {bad} failed");
+        });
+    }
+
     pub fn new(cc: &eframe::CreationContext<'_>) -> CapikomaApp {
         // (only the fonts the work's library gives, as the server's pictures: an installed copy of another version would lay out
         // otherwise, and Capishot's unregistering a file takes the installed copy too. Before the engine starts, or it has no
@@ -329,7 +350,26 @@ impl CapikomaApp {
         // (the type tool's IME hooks from the first frame on)
         capishot_host::view::CapishotView::install(&cc.egui_ctx);
         let server = platform::server();
-        let client = Client::new(&server, platform::load_session(&server));
+        // (Capikoma on this PC: its server beside the app, once its tools are here and every work came down; the
+        // kept places and preferences stay the official server's, the same as before the move: localserver.rs, migrate.rs)
+        let mut local = None;
+        #[cfg(not(target_arch = "wasm32"))]
+        if !platform::server_given() && server == platform::DEFAULT_SERVER && crate::migrate::use_local()
+            && let Some(rt) = crate::localserver::current()
+        {
+            match crate::localserver::start(&rt, platform::load_session(&server).as_deref()) {
+                Ok(url) => local = Some(url),
+                Err(e) => log::warn!("local server: {e}"),
+            }
+        }
+        let client = match &local {
+            Some(url) => Client::new(url, None),
+            None => Client::new(&server, platform::load_session(&server)),
+        };
+        #[cfg(not(target_arch = "wasm32"))]
+        if !platform::server_given() && server == platform::DEFAULT_SERVER {
+            Self::move_to_pc(server.clone(), local.clone());
+        }
         let last = platform::load_kept("last", &server).and_then(|j| serde_json::from_str::<Here>(&j).ok());
         let prefs = platform::load_kept("prefs", &server).and_then(|j| serde_json::from_str(&j).ok());
         let (mut state, cmds) = State::boot(last, prefs);
@@ -462,6 +502,48 @@ impl CapikomaApp {
                 }
                 Cmd::KeepSession => platform::save_session(self.client.base(), self.client.session().as_deref()),
                 Cmd::Works => platform::spawn(async move { send(Msg::Works(c.works().await)) }),
+                #[cfg(not(target_arch = "wasm32"))]
+                Cmd::KomaIn(path) => platform::spawn(async move {
+                    let path = match path {
+                        Some(p) => Some(std::path::PathBuf::from(p)),
+                        None => rfd::AsyncFileDialog::new().set_title("Importar .koma").add_filter("Proyecto de Capikoma", &["koma"]).pick_file().await.map(|f| f.path().to_path_buf()),
+                    };
+                    match path {
+                        Some(p) => send(Msg::KomaIn(Some(c.import_koma(&p).await))),
+                        None => send(Msg::KomaIn(None)),
+                    }
+                }),
+                #[cfg(target_arch = "wasm32")]
+                Cmd::KomaIn(_) | Cmd::KomaOut(_) => {}
+                #[cfg(not(target_arch = "wasm32"))]
+                Cmd::KomaOut(work) => platform::spawn(async move {
+                    let name = format!("{}.koma", crate::export::safe_name(&work));
+                    let Some(f) = rfd::AsyncFileDialog::new().set_title("Exportar la obra").set_file_name(&name).add_filter("Proyecto de Capikoma", &["koma"]).save_file().await
+                    else {
+                        send(Msg::KomaOut(None));
+                        return;
+                    };
+                    let path = f.path().to_path_buf();
+                    let part = crate::export::tmp_of(&path);
+                    let got = async {
+                        use futures_util::StreamExt;
+                        let res = c.export_koma(&work, "", &[]).await.map_err(|e| crate::wording::server_error_es(e.status, &e.error))?;
+                        let mut out = tokio::fs::File::create(&part).await.map_err(|e| crate::export::disk_why(&e))?;
+                        let mut s = res.bytes_stream();
+                        while let Some(ch) = s.next().await {
+                            let ch = ch.map_err(|_| "Sin conexión con el servidor.".to_string())?;
+                            tokio::io::AsyncWriteExt::write_all(&mut out, &ch).await.map_err(|e| crate::export::disk_why(&e))?;
+                        }
+                        drop(out);
+                        tokio::fs::rename(&part, &path).await.map_err(|e| crate::export::disk_why(&e))?;
+                        Ok::<_, String>(path.display().to_string())
+                    }
+                    .await;
+                    if got.is_err() {
+                        let _ = tokio::fs::remove_file(&part).await;
+                    }
+                    send(Msg::KomaOut(Some(got)));
+                }),
                 Cmd::Project(p) => platform::spawn(async move { send(Msg::Project(p.clone(), Box::new(c.project(&p).await))) }),
                 Cmd::Chapter(p, ch) => {
                     let (lists, what) = (self.lists.clone(), format!("chapter {p}/{ch}"));
@@ -1082,6 +1164,7 @@ impl eframe::App for CapikomaApp {
     #[cfg(not(target_arch = "wasm32"))]
     fn on_exit(&mut self) {
         let _usage = crate::telemetry::thread::closing();
+        crate::localserver::stop();
         // (Al cerrar Capikoma: the ready version's installer starts as the app goes, and doesn't open it again)
         update::on_quit(self.updates.as_ref(), self.state.prefs.install_on_quit);
         if !self.state.signed_in() {

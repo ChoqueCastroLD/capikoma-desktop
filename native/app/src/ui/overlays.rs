@@ -173,6 +173,8 @@ enum Do {
     Configure,
     Link,
     Export,
+    /// The whole work as one `.koma` (to keep, or pass to someone).
+    ExportWork,
     Publish,
 }
 
@@ -199,6 +201,7 @@ fn items_of(s: &crate::state::State, t: &Target) -> Vec<Option<Item>> {
                 None,
                 Some((Do::Rename, "pencil", "Renombrar", None)),
                 Some((Do::Link, "link", "Copiar enlace", None)),
+                Some((Do::ExportWork, "download", "Exportar la obra (.koma)", crate::export::UNAVAILABLE)),
             ];
             v.push(Some((Do::Archive, "archive", "Archivar", busy)));
             v.push(Some((Do::Delete, "trash-2", "Eliminar", busy)));
@@ -340,6 +343,7 @@ pub fn menu(app: &mut CapikomaApp, ctx: &egui::Context) -> Vec<Cmd> {
                 vec![]
             }
             (Do::Export, Target::Chapter { work, chapter }) => s.ask_export(work, chapter, None),
+            (Do::ExportWork, Target::Work(w)) => vec![Cmd::KomaOut(w.clone())],
             (Do::Publish, Target::Chapter { work, chapter }) => s.ask_publish(work, chapter),
             (Do::AddChapter, Target::Work(w)) => s.add_chapter(w),
             (Do::NewFolder, Target::Work(w)) => {

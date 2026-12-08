@@ -4,6 +4,11 @@ Cada versión, de la más nueva a la más antigua. La app muestra la de la versi
 
 ## (siguiente)
 
+## 3.77.0 (2026-12-08)
+
+- Archivos .koma: exporta una obra entera, un capítulo o una página con todo (PSD, raws, guion, etiquetas) en un solo archivo, para guardarlo o pasárselo a otra persona. Desde el menú de la obra, Exportar la obra (.koma); o en Exportar el capítulo, formato .koma.
+- Importar .koma en Obras, o doble clic en el archivo: si es una obra nueva se suma a tus obras; si es la misma obra, se actualiza. Las páginas que cambiaron los dos se guardan las dos para elegir.
+
 ## 3.76.117 (2026-12-04)
 
 - Capítulos: junto al nombre aparecen ES, PT y EN de lo que ya está en Capibara Traductor. Relleno si está publicado, solo el borde si es borrador. Al pasar el mouse dice cuál es cuál.

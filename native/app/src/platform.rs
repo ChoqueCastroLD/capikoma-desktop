@@ -101,6 +101,11 @@ mod imp {
         c.stdin(Stdio::null()).stdout(Stdio::null()).stderr(Stdio::null()).spawn().is_ok()
     }
 
+    /// Whether a server was asked for (`--url` or CAPIKOMA_URL): then nothing moves to the PC.
+    pub fn server_given() -> bool {
+        std::env::args().any(|a| a == "--url") || std::env::var("CAPIKOMA_URL").ok().is_some_and(|u| !u.trim().is_empty())
+    }
+
     /// `--url <base>` or CAPIKOMA_URL, else Capikoma itself.
     pub fn server() -> String {
         let mut args = std::env::args().skip(1);
@@ -614,7 +619,7 @@ pub fn set_title(ctx: &eframe::egui::Context, title: &str) {
 }
 
 #[cfg(not(target_arch = "wasm32"))]
-pub use imp::{cache_dir, has_kept, picked_file, take_kept};
+pub use imp::{cache_dir, has_kept, picked_file, server_given, take_kept};
 
 use crate::library::Picked;
 

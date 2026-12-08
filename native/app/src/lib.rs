@@ -24,6 +24,10 @@ pub mod jobs;
 mod icons_data;
 pub mod library;
 pub mod link;
+#[cfg(not(target_arch = "wasm32"))]
+pub mod localserver;
+#[cfg(not(target_arch = "wasm32"))]
+pub mod migrate;
 pub mod liveops;
 pub mod look;
 pub mod masks;

@@ -2330,6 +2330,66 @@ impl Client {
         self.send(self.req(reqwest::Method::GET, &self.url("api/page/export", &q))).await
     }
 
+    /// A work, a chapter or some of its pages as one `.koma` file (api/koma), to read as it arrives. `ch` empty: the work.
+    #[cfg(not(target_arch = "wasm32"))]
+    pub async fn export_koma(&self, p: &str, ch: &str, pages: &[String]) -> Res<reqwest::Response> {
+        let mut q = vec![("p", p.to_string())];
+        if !ch.is_empty() {
+            q.push(("ch", ch.to_string()));
+        }
+        if !pages.is_empty() {
+            q.push(("pages", pages.join(",")));
+        }
+        self.send(self.req(reqwest::Method::GET, &self.url("api/koma", &q))).await
+    }
+
+    /// Whether a PC's server has its tools working (api/local/check): {ok, failed}.
+    pub async fn local_check(&self) -> Res<Value> {
+        self.get("api/local/check", &[]).await
+    }
+
+    /// The newest change of a work's own files (api/koma/stamp), ms.
+    pub async fn koma_stamp(&self, p: &str) -> Res<u64> {
+        let v: Value = self.get("api/koma/stamp", &[("p", p.to_string())]).await?;
+        Ok(v["stamp"].as_u64().unwrap_or(0))
+    }
+
+    /// The work is whole on this PC, at `stamp` (api/koma/moved): the server lets it go after its days.
+    pub async fn koma_moved(&self, p: &str, stamp: u64) -> Res<()> {
+        let q = [("p", p.to_string()), ("stamp", stamp.to_string())];
+        self.send(self.req(reqwest::Method::POST, &self.url("api/koma/moved", &q))).await.map(|_| ())
+    }
+
+    /// A `.koma` file into the library (api/koma/import), streamed from the disk: merged into the same work when it is
+    /// here, else a new work. -> the server's answer (id, new, added, replaced, conflicts).
+    #[cfg(not(target_arch = "wasm32"))]
+    pub async fn import_koma(&self, path: &std::path::Path) -> Res<serde_json::Value> {
+        let disk = |e: std::io::Error| ApiError { status: 0, error: e.to_string(), left: 0 };
+        let f = std::fs::File::open(path).map_err(disk)?;
+        let len = f.metadata().map(|m| m.len()).unwrap_or(0);
+        // (read a MB at a time off the frame, as it goes up: a work of tens of GB never sits in memory)
+        let chunks = futures_util::stream::unfold(Some(f), |f| async move {
+            let mut f = f?;
+            let got = tokio::task::spawn_blocking(move || {
+                use std::io::Read;
+                let mut buf = vec![0u8; 1 << 20];
+                let n = f.read(&mut buf)?;
+                buf.truncate(n);
+                Ok::<_, std::io::Error>((buf, f))
+            })
+            .await;
+            match got {
+                Ok(Ok((buf, _))) if buf.is_empty() => None,
+                Ok(Ok((buf, f))) => Some((Ok::<_, std::io::Error>(buf), Some(f))),
+                Ok(Err(e)) => Some((Err(e), None)),
+                Err(e) => Some((Err(std::io::Error::other(e.to_string())), None)),
+            }
+        });
+        let req = self.req(reqwest::Method::POST, &self.url("api/koma/import", &[])).header("content-length", len).body(reqwest::Body::wrap_stream(chunks));
+        let res = self.send(req).await?;
+        res.json().await.map_err(ApiError::net)
+    }
+
     /// The bytes of a URL of this server (a page's picture).
     pub async fn bytes(&self, url: &str) -> Res<Vec<u8>> {
         let res = self.send(self.req(reqwest::Method::GET, url)).await?;

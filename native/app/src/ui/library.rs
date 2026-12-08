@@ -350,6 +350,9 @@ fn toolbar(app: &mut CapikomaApp, ui: &mut egui::Ui) -> Vec<Cmd> {
             if theme::Btn::primary("Nueva obra").icon("plus").tip("Crear una obra nueva").show(ui).clicked() {
                 app.state.new_work();
             }
+            if theme::Btn::secondary("Importar .koma").icon("upload").tip("Una obra o un capítulo que te pasaron en un archivo .koma: se suma a tus obras, o actualiza la misma obra").show(ui).clicked() {
+                cmds.push(Cmd::KomaIn(None));
+            }
         });
     });
     cmds

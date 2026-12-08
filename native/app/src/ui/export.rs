@@ -63,7 +63,7 @@ pub fn sheet(s: &mut State, ui: &mut egui::Ui, d: &Sheet, cmds: &mut Vec<Cmd>) -
                     }
                 });
             }
-            if d.format != Format::Psd {
+            if d.format != Format::Psd && d.format != Format::Koma {
                 row(ui, "Capa", |ui| {
                     let opts = export::langs_of(&info.project);
                     let items: Vec<(Seg, &str, bool)> = opts.iter().map(|(l, name)| (Seg::Text(name), "", *l == d.lang)).collect();
@@ -83,13 +83,18 @@ pub fn sheet(s: &mut State, ui: &mut egui::Ui, d: &Sheet, cmds: &mut Vec<Cmd>) -
                         "Los PSD de las páginas tal como están, con sus capas y todos los idiomas, para terminarlos en Photoshop o Capishot",
                         d.format == Format::Psd,
                     ),
+                    (
+                        Seg::Text(".koma"),
+                        "Todo el trabajo en un archivo: PSD, raws, guion, etiquetas. Para guardarlo o pasárselo a otra persona; se abre con Importar .koma",
+                        d.format == Format::Koma,
+                    ),
                 ];
                 if let Some(i) = theme::group(ui, &items) {
-                    sent.format = [Format::Png, Format::Jpg, Format::Webp, Format::Psd][i];
+                    sent.format = [Format::Png, Format::Jpg, Format::Webp, Format::Psd, Format::Koma][i];
                     changed = true;
                 }
             });
-            if d.format != Format::Psd {
+            if d.format != Format::Psd && d.format != Format::Koma {
                 row(ui, "Optimizar", |ui| {
                     let webp = d.format == Format::Webp;
                     let mut on = d.optimize || webp;
@@ -106,7 +111,7 @@ pub fn sheet(s: &mut State, ui: &mut egui::Ui, d: &Sheet, cmds: &mut Vec<Cmd>) -
                     }
                 });
             }
-            if d.page.is_none() {
+            if d.page.is_none() && d.format != Format::Koma {
                 row(ui, "Guardar como", |ui| {
                     let items = [
                         (Seg::Text("Carpeta"), "Una carpeta con 001, 002, 003, lista para revisar y subir", d.dest == Dest::Folder),

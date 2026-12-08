@@ -1671,6 +1671,7 @@ dependencies = [
  "anyhow",
  "axum",
  "base64 0.22.1",
+ "crc32fast",
  "flate2",
  "futures-util",
  "getrandom 0.2.17",

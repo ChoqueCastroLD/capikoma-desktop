@@ -192,6 +192,11 @@ Section "Capikoma" SecMain
   WriteRegStr HKCU "${URLKEY}" "URL Protocol" ""
   WriteRegStr HKCU "${URLKEY}\DefaultIcon" "" '"$INSTDIR\capikoma.exe",0'
   WriteRegStr HKCU "${URLKEY}\shell\open\command" "" '"$INSTDIR\capikoma.exe" "%1"'
+  ; a .koma (a work, a chapter or pages to pass between people) opens Capikoma, which imports it
+  WriteRegStr HKCU "Software\Classes\.koma" "" "Capikoma.koma"
+  WriteRegStr HKCU "Software\Classes\Capikoma.koma" "" "Proyecto de Capikoma"
+  WriteRegStr HKCU "Software\Classes\Capikoma.koma\DefaultIcon" "" '"$INSTDIR\capikoma.exe",0'
+  WriteRegStr HKCU "Software\Classes\Capikoma.koma\shell\open\command" "" '"$INSTDIR\capikoma.exe" "%1"'
 SectionEnd
 
 Function .onInstSuccess
@@ -224,4 +229,6 @@ Section "Uninstall"
   Delete "$DESKTOP\${PRODUCT}.lnk"
   DeleteRegKey HKCU "${UNINSTKEY}"
   DeleteRegKey HKCU "${URLKEY}"
+  DeleteRegKey HKCU "Software\Classes\Capikoma.koma"
+  DeleteRegKey HKCU "Software\Classes\.koma"
 SectionEnd
