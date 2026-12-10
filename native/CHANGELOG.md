@@ -4,6 +4,11 @@ Cada versión, de la más nueva a la más antigua. La app muestra la de la versi
 
 ## (siguiente)
 
+## 3.78.1 (2026-12-10)
+
+- Arreglado: al entrar con tu cuenta en Capikoma en tu PC, la app volvía a pedirte que entraras. Ahora muestra tu cuenta, tus scans y tu saldo para la IA de pago.
+- Salir, con Capikoma en tu PC, cierra tu cuenta en esta PC y deja tus obras donde están.
+
 ## 3.78.0 (2026-12-08)
 
 - Limpieza con más herramientas. Dibujar: Lápiz, Línea (U, con su grosor), Recuadro, Bote de pintura y Degradado, con el color de frente. Retocar: Pincel corrector puntual, Parche, Desenfocar y Difuminar. Seleccionar: Lazo poligonal y Selección rápida.

@@ -330,6 +330,7 @@ impl CapikomaApp {
         self.client = Client::new(&url, None);
         self.pc_url = Some(url.clone());
         self.state.on_pc = true;
+        self.state.leaving = false;
         self.state.pc_coming = false;
         self.state.pc_signin = false;
         self.state.me = None;
@@ -420,7 +421,9 @@ impl CapikomaApp {
         let (tx, rx) = channel();
         let (filed_tx, filed_rx) = channel();
         let gpu = cc.wgpu_render_state.as_ref().and_then(gpu_of);
-        crate::telemetry::connect(&client, cc.wgpu_render_state.as_ref());
+        // (usage goes to the official server, also when the app works on Capikoma on this PC)
+        let tele = if local.is_some() { Client::new(&server, platform::load_session(&server)) } else { client.clone() };
+        crate::telemetry::connect(&tele, cc.wgpu_render_state.as_ref());
         let mut app = CapikomaApp {
             title: crate::title().to_string(),
             state,
@@ -554,6 +557,18 @@ impl CapikomaApp {
                 Cmd::Verify { email, code } => {
                     let capibara = self.state.login.capibara;
                     platform::spawn(async move { send(Msg::Verified(c.login_verify(&email, &code, capibara).await)) })
+                }
+                // (Capikoma on this PC: the account leaves this PC, the works stay; Capikoma here again without it)
+                #[cfg(not(target_arch = "wasm32"))]
+                Cmd::SignOut if self.state.on_pc => {
+                    platform::save_session(&self.official, None);
+                    if let Some(rt) = crate::localserver::current() {
+                        platform::spawn(async move {
+                            if let Ok(Ok(u)) = tokio::task::spawn_blocking(move || crate::localserver::start(&rt, None)).await {
+                                send(Msg::PcReady(u));
+                            }
+                        });
+                    }
                 }
                 Cmd::SignOut => {
                     let tab = self.state.tab.clone();
