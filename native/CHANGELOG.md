@@ -4,6 +4,11 @@ Cada versión, de la más nueva a la más antigua. La app muestra la de la versi
 
 ## (siguiente)
 
+## 3.78.4 (2026-12-11)
+
+- Tus obras ahora viven en tu PC: al entrar con tu cuenta, un aviso con el botón Descargar mis obras las baja todas, de todos tus scans, y muestra cómo va. Puedes seguir trabajando mientras baja.
+- Al terminar, Capikoma sigue igual pero abre tus obras desde tus archivos, en Documentos\Capikoma. En Obras, Abrir la carpeta te lleva ahí.
+
 ## 3.78.3 (2026-12-11)
 
 - Arreglado: con Capikoma en tu PC, todos tus scans y grupos mostraban las mismas obras. Ahora cada uno muestra las suyas, y las obras de tus otros scans también pasan a tu PC.

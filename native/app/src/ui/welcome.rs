@@ -126,6 +126,12 @@ fn signed_in(app: &mut CapikomaApp, ui: &mut egui::Ui) -> Vec<Cmd> {
     let enter = ui.memory(|m| m.focused().is_none()) && ui.input(|i| i.key_pressed(egui::Key::Enter));
     let mut cmds = hello(&mut app.state, ui);
     ui.add_space(14.0);
+    // (works still on the official server: Descargar mis obras before anything else)
+    if app.state.pc_offer && !app.state.on_pc {
+        let w = ui.available_width();
+        cmds.extend(super::to_pc::card(app, ui, w));
+        ui.add_space(18.0);
+    }
     // (the cleaning models coming down in the background: said, never in the way)
     models_line(ui);
     // (the scan's Capibot at work: its face from the first screen, the same as the top bar's, its conversation a click away)

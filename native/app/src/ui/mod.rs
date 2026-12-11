@@ -38,6 +38,7 @@ pub mod tokens;
 pub mod tools;
 pub mod translate;
 pub mod type_panel;
+pub mod to_pc;
 pub mod usage;
 pub mod welcome;
 pub mod work_tags;

@@ -75,6 +75,11 @@ pub fn due(m: &Moved, stamps: &[(String, u64)]) -> Vec<String> {
 
 /// One pass: every work of `official` that is due, into `local`. -> (moved now, failed).
 pub async fn run(official: &Client, local: &Client) -> (usize, usize) {
+    run_saying(official, local, &|_, _, _| {}).await
+}
+
+/// `run`, saying how far it is: (works here now, works to bring, the one coming down).
+pub async fn run_saying(official: &Client, local: &Client, say: &(dyn Fn(usize, usize, &str) + Send + Sync)) -> (usize, usize) {
     // (the PC's tools must run here before anything of the person's comes to depend on them)
     match local.local_check().await {
         Ok(v) if v["ok"] == true => {}
@@ -97,7 +102,11 @@ pub async fn run(official: &Client, local: &Client) -> (usize, usize) {
     let (mut ok, mut bad) = (0, 0);
     let tmpdir = crate::localserver::library().join(".capikoma").join("tmp");
     let _ = std::fs::create_dir_all(&tmpdir);
-    for id in due(&m, &stamps) {
+    let todo = due(&m, &stamps);
+    let total = todo.len();
+    for (k, id) in todo.into_iter().enumerate() {
+        let title = works.iter().find(|w| w.id == id).and_then(|w| w.title.clone()).unwrap_or_else(|| id.clone());
+        say(k, total, &title);
         let st = stamps.iter().find(|(i, _)| *i == id).map_or(0, |s| s.1);
         let scan = works.iter().find(|w| w.id == id).and_then(|w| w.scan);
         let t = web_time::Instant::now();
@@ -146,6 +155,7 @@ pub async fn run(official: &Client, local: &Client) -> (usize, usize) {
             let _ = local.koma_set_scan(&here, scan).await;
         }
     }
+    say(total, total, "");
     m.done = bad == 0 && works.iter().all(|w| m.works.contains_key(&w.id));
     write(&m);
     (ok, bad)

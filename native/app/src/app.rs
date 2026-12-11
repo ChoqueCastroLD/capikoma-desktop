@@ -324,7 +324,7 @@ impl CapikomaApp {
     /// The app onto Capikoma on this PC at `url` (its tools just got ready, or it came back after a sign-in): what the
     /// person does now stays as it is when they're already in on the official server with works of their own there.
     fn go_pc(&mut self, url: String) -> Vec<Cmd> {
-        if !self.state.on_pc && !self.state.pc_signin && (self.state.signed_in() || self.state.login.sent_at.is_some()) {
+        if !self.state.on_pc && !self.state.pc_signin && self.state.to_pc.is_none() && (self.state.signed_in() || self.state.login.sent_at.is_some()) {
             return vec![];
         }
         self.client = Client::new(&url, None);
@@ -333,6 +333,7 @@ impl CapikomaApp {
         self.state.leaving = false;
         self.state.pc_coming = false;
         self.state.pc_signin = false;
+        self.state.pc_offer = false;
         self.state.me = None;
         #[cfg(not(target_arch = "wasm32"))]
         if platform::load_session(&self.official).is_some() {
@@ -370,13 +371,9 @@ impl CapikomaApp {
                 return;
             };
             let official = Client::new(&official_url, Some(session.clone()));
-            let base = match local {
-                Some(u) => u,
-                None => match tokio::task::spawn_blocking(move || crate::localserver::start(&rt, Some(&session))).await {
-                    Ok(Ok(u)) => u,
-                    _ => return,
-                },
-            };
+            // (still on the official server: the works come down when the person presses Descargar mis obras; the
+            // tools are already here for it. On the PC: what changed there or is new comes down now)
+            let Some(base) = local else { return };
             let (ok, bad) = crate::migrate::run(&official, &Client::new(&base, None)).await;
             log::info!("works to this PC: {ok} moved, {bad} failed");
         });
@@ -463,6 +460,8 @@ impl CapikomaApp {
             rx,
         };
         app.state.on_pc = local.is_some();
+        // (signed in, the works still on the official server: the notice with Descargar mis obras)
+        app.state.pc_offer = official && local.is_none() && !no_account && cfg!(not(target_arch = "wasm32"));
         app.state.pc_coming = official && local.is_none() && no_account && cfg!(not(target_arch = "wasm32"));
         app.official = server.clone();
         app.pc_url = local.clone();
@@ -547,6 +546,47 @@ impl CapikomaApp {
             };
             match cmd {
                 Cmd::Me => platform::spawn(async move { send(Msg::Me(c.me().await)) }),
+                #[cfg(not(target_arch = "wasm32"))]
+                Cmd::DownloadWorks => {
+                    if self.state.to_pc.as_ref().is_some_and(|t| t.error.is_empty()) {
+                        continue;
+                    }
+                    self.state.to_pc = Some(crate::state::ToPc { work: "Preparando Capikoma en tu PC".into(), ..Default::default() });
+                    let official_url = self.official.clone();
+                    platform::spawn(async move {
+                        let fail = |why: String| send(Msg::ToPc(crate::state::ToPcEv::Failed(why)));
+                        let step = |done: usize, total: usize, work: String| send(Msg::ToPc(crate::state::ToPcEv::Step { done, total, work }));
+                        let rt = match crate::localserver::ensure(|w| step(0, 0, w)).await {
+                            Ok(rt) => rt,
+                            Err(e) => return fail(e),
+                        };
+                        let Some(session) = platform::load_session(&official_url) else { return fail("Entra con tu cuenta otra vez".into()) };
+                        let s2 = session.clone();
+                        let base = match tokio::task::spawn_blocking(move || crate::localserver::start(&rt, Some(&s2))).await {
+                            Ok(Ok(u)) => u,
+                            Ok(Err(e)) => return fail(e),
+                            Err(e) => return fail(e.to_string()),
+                        };
+                        let official = Client::new(&official_url, Some(session));
+                        let say = |done: usize, total: usize, work: &str| {
+                            step(done, total, if work.is_empty() { String::new() } else { format!("Bajando {work}") })
+                        };
+                        let (_, bad) = crate::migrate::run_saying(&official, &Client::new(&base, None), &say).await;
+                        if crate::migrate::read().done {
+                            send(Msg::ToPc(crate::state::ToPcEv::Done(base)));
+                        } else {
+                            fail(if bad > 0 {
+                                if bad == 1 {
+                                    "No se pudo bajar 1 obra. Las demás ya están en tu PC.".to_string()
+                                } else {
+                                    format!("No se pudieron bajar {bad} obras. Las demás ya están en tu PC.")
+                                }
+                            } else {
+                                "No se pudieron leer tus obras de Capikoma. Revisa tu internet.".into()
+                            });
+                        }
+                    });
+                }
                 Cmd::SignInForPc => {
                     self.client = Client::new(&self.official, None);
                     self.state.pc_signin = true;
@@ -1297,6 +1337,15 @@ impl eframe::App for CapikomaApp {
             }
             match m {
                 Msg::PcReady(url) => cmds.extend(self.go_pc(url)),
+                // (every work here: the app opens them from this PC's files from now on)
+                Msg::ToPc(crate::state::ToPcEv::Done(url)) => {
+                    cmds.extend(self.go_pc(url));
+                    self.state.to_pc = None;
+                    self.state.toast("Listo: tus obras están en tu PC y se abren desde tus archivos", false);
+                    if let Some(t) = self.state.toasts.last_mut() {
+                        t.open = Some(crate::localserver::library().display().to_string());
+                    }
+                }
                 // (signed in from Capikoma on this PC: the session kept, Capikoma here started again with it for the
                 // paid AI, and the app back there)
                 #[cfg(not(target_arch = "wasm32"))]

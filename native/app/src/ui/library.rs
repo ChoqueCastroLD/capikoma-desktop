@@ -187,7 +187,14 @@ fn failed(s: &mut crate::state::State, ui: &mut egui::Ui, what: &str, why: &str)
 fn works(app: &mut CapikomaApp, ui: &mut egui::Ui) -> Vec<Cmd> {
     let mut cmds = vec![];
     egui::Frame::new().inner_margin(egui::Margin { left: 28, right: 28, top: 18, bottom: 0 }).show(ui, |ui| {
+        // (works still on the official server: the notice first; on the PC, where they live)
+        let w = ui.available_width().min(720.0);
+        if app.state.pc_offer && !app.state.on_pc {
+            cmds.extend(super::to_pc::card(app, ui, w));
+            ui.add_space(14.0);
+        }
         cmds.extend(toolbar(app, ui));
+        super::to_pc::here_line(app, ui);
     });
     ui.add_space(10.0);
     if app.state.home.archived {

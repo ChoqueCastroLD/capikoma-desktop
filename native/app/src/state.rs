@@ -29,6 +29,8 @@ pub enum Msg {
     /// Capikoma on this PC is ready at this address (the app moves to it: someone with no account, or after signing in
     /// from it for the paid AI).
     PcReady(String),
+    /// Descargar mis obras going: how far, or its end (Capikoma on this PC's address when every work came down).
+    ToPc(ToPcEv),
     /// A `.koma` went in (Importar .koma, or one opened with the app): the server's answer, or the file left alone.
     KomaIn(Option<Res<serde_json::Value>>),
     /// Exportar la obra ended: where it is, or why not (None: nothing chosen).
@@ -213,6 +215,8 @@ pub enum Cmd {
     Me,
     /// From Capikoma on this PC: the sign-in of the official server, for the paid AI (the works stay on the PC).
     SignInForPc,
+    /// Descargar mis obras: every work of the person's scans to this PC, then the app opens them from there.
+    DownloadWorks,
     /// Back to Capikoma on this PC without signing in.
     BackToPc,
     /// Importar .koma: pick a file (None) or this one (opened with the app), and send it in.
@@ -955,6 +959,25 @@ pub const ENDED_SHOWN: Duration = Duration::from_secs(8);
 /// The wait before the live stream is asked again.
 pub const EVENTS_RETRY: Duration = Duration::from_secs(3);
 
+/// Descargar mis obras: where it is.
+#[derive(Debug, Clone, Default, PartialEq)]
+pub struct ToPc {
+    pub done: usize,
+    pub total: usize,
+    /// The work coming down now, or what is being made ready.
+    pub work: String,
+    /// Why it stopped (empty: it goes on).
+    pub error: String,
+}
+
+#[derive(Debug, Clone, PartialEq)]
+pub enum ToPcEv {
+    Step { done: usize, total: usize, work: String },
+    Failed(String),
+    /// Every work here: Capikoma on this PC's address.
+    Done(String),
+}
+
 #[derive(Debug, Clone, PartialEq)]
 pub struct Toast {
     pub text: String,
@@ -1033,6 +1056,10 @@ pub struct State {
     pub on_pc: bool,
     /// The sign-in shown from Capikoma on this PC: it can go back without one.
     pub pc_signin: bool,
+    /// Signed in on the official server with works not on this PC yet: the notice with Descargar mis obras.
+    pub pc_offer: bool,
+    /// Descargar mis obras under way or ended badly.
+    pub to_pc: Option<ToPc>,
     /// The welcome shows all of the version's news, not only its highlights.
     pub news_all: bool,
     /// The name being edited on the welcome.
@@ -1183,6 +1210,8 @@ impl Default for State {
             pc_coming: false,
             on_pc: false,
             pc_signin: false,
+            pc_offer: false,
+            to_pc: None,
             news_all: false,
             name_edit: None,
             reach: Reach::Unknown,
@@ -1432,6 +1461,17 @@ impl State {
             Msg::KomaIn(None) | Msg::KomaOut(None) => vec![],
             // (the app takes it: app.rs go_pc)
             Msg::PcReady(_) => vec![],
+            Msg::ToPc(ToPcEv::Step { done, total, work }) => {
+                self.to_pc = Some(ToPc { done, total, work, error: String::new() });
+                vec![]
+            }
+            // (the app takes a good end: app.rs)
+            Msg::ToPc(ToPcEv::Failed(why)) => {
+                let t = self.to_pc.get_or_insert_with(ToPc::default);
+                t.error = why;
+                vec![]
+            }
+            Msg::ToPc(ToPcEv::Done(_)) => vec![],
             Msg::KomaOut(Some(Ok(path))) => {
                 self.toast(format!("Obra exportada en {path}"), false);
                 vec![]
