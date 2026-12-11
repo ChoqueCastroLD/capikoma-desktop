@@ -346,9 +346,19 @@ impl CapikomaApp {
     /// on the official server brought to the PC's library (only those new or changed there). `local`: the PC's server
     /// the app already runs on, else one started for the move alone.
     #[cfg(not(target_arch = "wasm32"))]
-    fn move_to_pc(official_url: String, local: Option<String>, ready: impl Fn(Msg) + Send + 'static) {
+    fn move_to_pc(official_url: String, mut local: Option<String>, ready: impl Fn(Msg) + Send + 'static) {
         platform::spawn(async move {
             let Ok(rt) = crate::localserver::ensure(|_| {}).await else { return };
+            // (the app already on Capikoma here, from an older runtime: onto the new one now, not at the next start)
+            if local.is_some()
+                && crate::localserver::running().is_some_and(|r| r != rt)
+            {
+                let (rt2, session) = (rt.clone(), platform::load_session(&official_url));
+                if let Ok(Ok(u)) = tokio::task::spawn_blocking(move || crate::localserver::start(&rt2, session.as_deref())).await {
+                    ready(Msg::PcReady(u.clone()));
+                    local = Some(u);
+                }
+            }
             let Some(session) = platform::load_session(&official_url) else {
                 // (no account: nothing to bring; Capikoma here opens as soon as its tools are ready)
                 if local.is_none()

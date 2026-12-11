@@ -13,6 +13,15 @@ pub const RUNTIME_LATEST: &str = "https://r2.capichan.com/capikoma/native/runtim
 pub const OFFICIAL: &str = crate::platform::DEFAULT_SERVER;
 
 static CHILD: Mutex<Option<std::process::Child>> = Mutex::new(None);
+/// The port of the server beside the app, kept when it starts again.
+static PORT: Mutex<Option<u16>> = Mutex::new(None);
+/// The runtime the running server came from (never deleted under it).
+static RUNNING: Mutex<Option<PathBuf>> = Mutex::new(None);
+
+/// The runtime the server beside the app runs from, if it runs.
+pub fn running() -> Option<PathBuf> {
+    RUNNING.lock().ok().and_then(|g| g.clone())
+}
 
 /// Where the runtimes are kept (`<id>/`, and `current` naming the one in use).
 pub fn runtimes() -> PathBuf {
@@ -83,7 +92,7 @@ pub async fn ensure(say: impl Fn(String)) -> Result<PathBuf, String> {
     if let Ok(rd) = std::fs::read_dir(runtimes()) {
         for e in rd.flatten() {
             let n = e.file_name().to_string_lossy().to_string();
-            if e.path().is_dir() && n != id {
+            if e.path().is_dir() && n != id && running().as_deref() != Some(e.path().as_path()) {
                 let _ = std::fs::remove_dir_all(e.path());
             }
         }
@@ -145,7 +154,21 @@ pub fn start(rt: &Path, session: Option<&str>) -> Result<String, String> {
     let cfg = lib.join(".capikoma").join("capikoma.toml");
     std::fs::create_dir_all(cfg.parent().unwrap()).map_err(|e| e.to_string())?;
     std::fs::write(&cfg, toml).map_err(|e| e.to_string())?;
-    let port = free_port();
+    // (started again, onto a new runtime or a new session: the one before stops first and its port is kept, so what
+    // the app holds of its address still reaches it)
+    let before = PORT.lock().ok().and_then(|g| *g);
+    if let Ok(mut g) = CHILD.lock()
+        && let Some(mut old) = g.take()
+    {
+        let _ = old.kill();
+        let _ = old.wait();
+    }
+    let port = before
+        .filter(|p| (0..50).any(|_| std::net::TcpListener::bind(("127.0.0.1", *p)).is_ok() || { std::thread::sleep(std::time::Duration::from_millis(100)); false }))
+        .unwrap_or_else(free_port);
+    if let Ok(mut g) = PORT.lock() {
+        *g = Some(port);
+    }
     let mut c = std::process::Command::new(rt.join(if cfg!(windows) { "capikoma-server.exe" } else { "capikoma-server" }));
     c.current_dir(rt)
         .env("CAPIKOMA_LOCAL", "1")
@@ -178,10 +201,10 @@ pub fn start(rt: &Path, session: Option<&str>) -> Result<String, String> {
         c.creation_flags(0x0800_0000); // CREATE_NO_WINDOW
     }
     let child = c.spawn().map_err(|e| format!("No se pudo abrir Capikoma en tu PC: {e}"))?;
+    if let Ok(mut g) = RUNNING.lock() {
+        *g = Some(rt.to_path_buf());
+    }
     if let Ok(mut g) = CHILD.lock() {
-        if let Some(mut old) = g.take() {
-            let _ = old.kill();
-        }
         *g = Some(child);
     }
     let base = format!("http://127.0.0.1:{port}/capikoma");

@@ -4,6 +4,11 @@ Cada versión, de la más nueva a la más antigua. La app muestra la de la versi
 
 ## (siguiente)
 
+## 3.78.2 (2026-12-11)
+
+- Arreglado: cambiar de scan o de grupo con Capikoma en tu PC daba "El servidor no pudo hacerlo (405)". Tu cuenta, tus scans, grupos y saldo se piden a Capikoma como antes.
+- Cuando Capikoma en tu PC recibe una mejora, la usa en cuanto termina de bajarla, sin cerrar la app.
+
 ## 3.78.1 (2026-12-10)
 
 - Arreglado: al entrar con tu cuenta en Capikoma en tu PC, la app volvía a pedirte que entraras. Ahora muestra tu cuenta, tus scans y tu saldo para la IA de pago.
