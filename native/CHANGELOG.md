@@ -4,6 +4,10 @@ Cada versión, de la más nueva a la más antigua. La app muestra la de la versi
 
 ## (siguiente)
 
+## 3.78.3 (2026-12-11)
+
+- Arreglado: con Capikoma en tu PC, todos tus scans y grupos mostraban las mismas obras. Ahora cada uno muestra las suyas, y las obras de tus otros scans también pasan a tu PC.
+
 ## 3.78.2 (2026-12-11)
 
 - Arreglado: cambiar de scan o de grupo con Capikoma en tu PC daba "El servidor no pudo hacerlo (405)". Tu cuenta, tus scans, grupos y saldo se piden a Capikoma como antes.

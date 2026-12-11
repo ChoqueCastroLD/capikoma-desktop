@@ -85,7 +85,8 @@ pub async fn run(official: &Client, local: &Client) -> (usize, usize) {
             return (0, 0);
         }
     }
-    let Ok(works) = official.works().await else { return (0, 0) };
+    // (all the person's works, of every scan: the app on the PC shows the scan they're on, each work keeps its own)
+    let Ok(works) = official.works_all().await else { return (0, 0) };
     let mut m = read();
     let mut stamps = vec![];
     for w in &works {
@@ -98,6 +99,7 @@ pub async fn run(official: &Client, local: &Client) -> (usize, usize) {
     let _ = std::fs::create_dir_all(&tmpdir);
     for id in due(&m, &stamps) {
         let st = stamps.iter().find(|(i, _)| *i == id).map_or(0, |s| s.1);
+        let scan = works.iter().find(|w| w.id == id).and_then(|w| w.scan);
         let t = web_time::Instant::now();
         let file = tmpdir.join(format!("{id}.koma"));
         let got = async {
@@ -114,7 +116,7 @@ pub async fn run(official: &Client, local: &Client) -> (usize, usize) {
                 }
             }
             drop(out);
-            let v = local.import_koma(&file).await.map_err(|e| e.error)?;
+            let v = local.import_koma(&file, scan).await.map_err(|e| e.error)?;
             if v["ok"] != true {
                 return Err("import refused".to_string());
             }
@@ -136,6 +138,12 @@ pub async fn run(official: &Client, local: &Client) -> (usize, usize) {
                 log::warn!("migrate {id}: {why}");
                 crate::telemetry::record(crate::telemetry::Ev::new("migrate").s("result", "failed").s("cat", crate::telemetry::category(&why)).n("ms", ms));
             }
+        }
+    }
+    // (works moved by 3.77 and 3.78.0 came without their scan: told now, every pass, as it costs nothing)
+    for w in &works {
+        if let (Some(scan), Some(here)) = (w.scan, m.works.get(&w.id).map(|x| x.here.clone()).filter(|h| !h.is_empty())) {
+            let _ = local.koma_set_scan(&here, scan).await;
         }
     }
     m.done = bad == 0 && works.iter().all(|w| m.works.contains_key(&w.id));

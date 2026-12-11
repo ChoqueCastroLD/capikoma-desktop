@@ -1858,6 +1858,16 @@ impl Client {
         self.get("api/projects", &[]).await
     }
 
+    /// Every work the person may open, of all their scans (the move to the PC brings them all).
+    pub async fn works_all(&self) -> Res<Vec<Work>> {
+        self.get("api/projects", &[("all", "true".to_string())]).await
+    }
+
+    /// On Capikoma on this PC: a work told the scan it is of.
+    pub async fn koma_set_scan(&self, p: &str, scan: i64) -> Res<serde_json::Value> {
+        self.post_json("api/koma/scan", &[("p", p.to_string()), ("scan", scan.to_string())], &serde_json::json!({})).await
+    }
+
     pub async fn project(&self, p: &str) -> Res<Project> {
         self.get("api/project", &[("p", p.to_string())]).await
     }
@@ -2363,7 +2373,7 @@ impl Client {
     /// A `.koma` file into the library (api/koma/import), streamed from the disk: merged into the same work when it is
     /// here, else a new work. -> the server's answer (id, new, added, replaced, conflicts).
     #[cfg(not(target_arch = "wasm32"))]
-    pub async fn import_koma(&self, path: &std::path::Path) -> Res<serde_json::Value> {
+    pub async fn import_koma(&self, path: &std::path::Path, scan: Option<i64>) -> Res<serde_json::Value> {
         let disk = |e: std::io::Error| ApiError { status: 0, error: e.to_string(), left: 0 };
         let f = std::fs::File::open(path).map_err(disk)?;
         let len = f.metadata().map(|m| m.len()).unwrap_or(0);
@@ -2385,7 +2395,8 @@ impl Client {
                 Err(e) => Some((Err(std::io::Error::other(e.to_string())), None)),
             }
         });
-        let req = self.req(reqwest::Method::POST, &self.url("api/koma/import", &[])).header("content-length", len).body(reqwest::Body::wrap_stream(chunks));
+        let q: Vec<(&str, String)> = scan.map(|s| ("scan", s.to_string())).into_iter().collect();
+        let req = self.req(reqwest::Method::POST, &self.url("api/koma/import", &q)).header("content-length", len).body(reqwest::Body::wrap_stream(chunks));
         let res = self.send(req).await?;
         res.json().await.map_err(ApiError::net)
     }

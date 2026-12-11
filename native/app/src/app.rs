@@ -597,7 +597,7 @@ impl CapikomaApp {
                         None => rfd::AsyncFileDialog::new().set_title("Importar .koma").add_filter("Proyecto de Capikoma", &["koma"]).pick_file().await.map(|f| f.path().to_path_buf()),
                     };
                     match path {
-                        Some(p) => send(Msg::KomaIn(Some(c.import_koma(&p).await))),
+                        Some(p) => send(Msg::KomaIn(Some(c.import_koma(&p, None).await))),
                         None => send(Msg::KomaIn(None)),
                     }
                 }),
